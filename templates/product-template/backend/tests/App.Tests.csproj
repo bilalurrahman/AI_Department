@@ -3,7 +3,10 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- Runs on CI's net8 runtime, and rolls forward on a newer-only dev box. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>

@@ -90,8 +90,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Eval harness design + CI stub — `eval-harness.md`, `.github/workflows/evals.yml` — 2026-11-28
 - [x] Senior-engineer onboarding pack — `onboarding.md` — 2026-11-28
 - [x] Quarterly review template — `quarterly-review.md` — 2026-11-28
+- [x] .NET CI job gating product tests — `.github/workflows/ci.yml` (dotnet job) — 2026-11-28
+- [x] Second product onboarded from the template — `products/shortener/` (friction recorded, template fixed) — 2026-11-29
 - [ ] Eval runner implemented so regressions block changes *(owner action)*
-- [ ] Second product onboarded from the template *(owner action)*
 
 ---
 
