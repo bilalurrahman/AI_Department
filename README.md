@@ -4,22 +4,29 @@ A software engineering department run by one human owner supported by AI agents.
 This repo holds the governance, templates, and pipeline that let a request become shipped,
 monitored software with minimal human effort.
 
-> **Status: Phase 0 — Foundations (scaffold).** Docs, templates, and CI/CD config stubs only.
-> No cloud resources or real deploys yet.
+> **📐 New here? Read the [design guide](docs/DESIGN.md)** — what this is, with architecture and
+> flow diagrams.
+>
+> **Status: Phase 1 — Core flow.** The department plugin is built and one demo feature has been
+> shipped through the full flow to a merged PR. Phases 2–3 are scaffolded (specs + CI stubs).
+> No cloud/production yet — see [`docs/department/PROGRESS.md`](docs/department/PROGRESS.md).
 
 ## Where things are
 
 | Path | What |
 |---|---|
+| [`docs/DESIGN.md`](docs/DESIGN.md) | **Design guide** — architecture, flow, and safety diagrams |
 | `docs/department/PLAYBOOK.md` | The full phased plan (source of truth for process) |
 | `docs/department/PROGRESS.md` | Checklist status per phase |
 | `docs/department/` | Governance: policy, DoD, data classification, cost, secrets, incidents, backup, board |
 | `docs/adr/` | Architecture Decision Records |
 | `docs/specs/` | Feature specs (one per feature) |
 | `docs/runbooks/` | Operational runbooks |
-| `.github/workflows/` | CI and CD-staging pipelines for this repo |
+| `plugins/department/` | The Claude Code plugin: subagents, skills, commands, safety hooks |
+| `.github/workflows/` | CI and eval pipelines for this repo |
 | `scripts/hooks/` | Safety hook scripts (used by the Phase 1 plugin) |
 | `templates/product-template/` | Skeleton for a new product repo (.NET + SQL Server + Angular) |
+| `products/` | Products built from the template (e.g. `example-app`) |
 
 ## How to use this repo with Claude Code
 
@@ -29,7 +36,7 @@ monitored software with minimal human effort.
 
 ## Roadmap
 
-- **Phase 0** — Foundations: this scaffold. ← we are here
-- **Phase 1** — Core flow with agents (planner/builder/gatekeeper/ops plugin).
-- **Phase 2** — Autonomy and operations (triage, deps, release, incident agents).
-- **Phase 3** — Scale and hardening (evals in CI, second product, onboarding).
+- **Phase 0** — Foundations: scaffold. ✅
+- **Phase 1** — Core flow with agents (planner/builder/gatekeeper/ops plugin). ← we are here
+- **Phase 2** — Autonomy and operations (triage, deps, release, incident agents). 📋 scaffolded
+- **Phase 3** — Scale and hardening (evals in CI, second product, onboarding). 📋 scaffolded
