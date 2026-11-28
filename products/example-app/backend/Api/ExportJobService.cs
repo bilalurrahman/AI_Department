@@ -9,7 +9,7 @@ namespace ExampleApp.Api;
 /// job inline on Create; a real deployment enqueues the job and a separate worker processes it,
 /// writing to blob storage and notifying the user. Either way the client polls the job then downloads.
 /// </summary>
-public sealed class ExportJobService(IExportDataSource data, IBlobStore blobs, IClock clock)
+public sealed class ExportJobService(IExportDataSource data, IBlobStore blobs, IClock clock, IAuditLog audit)
 {
     public static readonly TimeSpan DownloadTtl = TimeSpan.FromHours(24);
 
@@ -34,5 +34,8 @@ public sealed class ExportJobService(IExportDataSource data, IBlobStore blobs, I
 
         job.DownloadToken = blobs.Put(Encoding.UTF8.GetBytes(payload), contentType, clock.UtcNow + DownloadTtl);
         job.Status = ExportJobStatus.Ready;
+
+        audit.Record(new AuditEntry(clock.UtcNow, job.UserId, "export", job.Format,
+            UserDataExporter.CountOwned(job.UserId, records)));
     }
 }

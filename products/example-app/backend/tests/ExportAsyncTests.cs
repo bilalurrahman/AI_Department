@@ -8,7 +8,7 @@ using Xunit;
 
 namespace ExampleApp.Tests;
 
-// Slice 4: POST /export creates a job; poll it; download from a time-limited link.
+// Slices 4 & 5: POST /export creates a job (authenticated by step-up); poll it; download the file.
 public class ExportAsyncTests
 {
     private static WebApplicationFactory<Program> Factory(bool enabled) =>
@@ -19,26 +19,20 @@ public class ExportAsyncTests
                     ["FeatureFlags:SelfServeExport"] = enabled ? "true" : "false",
                 })));
 
-    private static HttpRequestMessage AsUser(HttpMethod method, string url, string userId)
-    {
-        var req = new HttpRequestMessage(method, url);
-        req.Headers.Add("X-User-Id", userId);
-        return req;
-    }
-
     [Fact]
-    public async Task Post_creates_job_then_poll_then_download_only_callers_data()
+    public async Task Post_creates_job_then_poll_then_download_only_token_owners_data()
     {
         using var client = Factory(true).CreateClient();
+        var token = await TestAuth.StepUpAsync(client, "user-a", "pw-a");
 
         // 1. Create the job.
-        var create = await client.SendAsync(AsUser(HttpMethod.Post, "/export", "user-a"));
+        var create = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Post, "/export", token));
         Assert.Equal(HttpStatusCode.Accepted, create.StatusCode);
         using var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
         var jobId = created.RootElement.GetProperty("jobId").GetString()!;
 
         // 2. Poll the job -> Ready with a download URL.
-        var status = await client.SendAsync(AsUser(HttpMethod.Get, $"/export/jobs/{jobId}", "user-a"));
+        var status = await client.GetAsync($"/export/jobs/{jobId}");
         Assert.Equal(HttpStatusCode.OK, status.StatusCode);
         using var statusDoc = JsonDocument.Parse(await status.Content.ReadAsStringAsync());
         Assert.Equal("Ready", statusDoc.RootElement.GetProperty("status").GetString());
@@ -65,12 +59,13 @@ public class ExportAsyncTests
     {
         using (var off = Factory(false).CreateClient())
         {
-            var res = await off.SendAsync(AsUser(HttpMethod.Post, "/export", "user-a"));
+            var token = await TestAuth.StepUpAsync(off, "user-a", "pw-a");
+            var res = await off.SendAsync(TestAuth.WithStepUp(HttpMethod.Post, "/export", token));
             Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
         }
         using (var on = Factory(true).CreateClient())
         {
-            var res = await on.PostAsync("/export", null); // no X-User-Id
+            var res = await on.PostAsync("/export", null); // no step-up token
             Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
         }
     }
