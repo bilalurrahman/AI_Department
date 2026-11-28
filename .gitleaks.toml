@@ -10,5 +10,7 @@ regexes = [
   '''Your_strong_Passw0rd!''' # ephemeral SQL Server password used only in CI service containers
 ]
 paths = [
-  '''templates/product-template/.github/workflows/ci\.yml'''
+  '''templates/product-template/.github/workflows/ci\.yml''',
+  # Eval runner assembles fake secret-shaped strings at runtime to test the scan-secrets hook.
+  '''evals/run\.sh'''
 ]

@@ -30,7 +30,9 @@ static string? CallerFromStepUp(HttpContext ctx, IStepUpTokens tokens)
 
 var app = builder.Build();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+// String body (not Results.Ok(object)) so it works under the in-memory TestServer on
+// newer .NET runtimes — the INV-health-robust eval guards this. See docs/department/EVALS.md.
+app.MapGet("/health", () => Results.Content("{\"status\":\"ok\"}", "application/json"));
 
 // Slice 5: re-authenticate (step up) to obtain a short-lived token used for exports.
 app.MapPost("/auth/step-up", async (HttpContext ctx, IUserCredentials creds, IStepUpTokens tokens,

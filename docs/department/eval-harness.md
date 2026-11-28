@@ -31,6 +31,10 @@ See `.github/workflows/evals.yml` (stub). It triggers on changes under `plugins/
 
 ## Owner actions
 
-- [ ] Implement the runner (a script that drives the deterministic checks; optional model-judge step).
+- [x] Implement the runner — `evals/run.sh`, wired into `.github/workflows/evals.yml`. How to run it
+      and what it covers: `docs/department/EVALS.md`.
 - [ ] Decide the judgement-score threshold and the promotion threshold.
-- [ ] Expand golden tasks toward 30–50 as real features ship.
+- [ ] Expand golden tasks toward 30–50 as real features ship, adding a deterministic check for each
+      where possible (see EVALS.md "Add a check").
+- [ ] Build an agent-driving harness so the judgement/live-agent tasks (GT-001/002/004/007/009/010)
+      can be scored automatically rather than by owner review.
