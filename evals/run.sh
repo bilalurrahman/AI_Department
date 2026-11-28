@@ -25,6 +25,8 @@ set -uo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 hooks="$repo_root/plugins/department/scripts"
+# shellcheck source=../plugins/department/scripts/_parse.sh
+. "$hooks/_parse.sh"   # json_field (jq -> python -> grep fallback), works with no deps
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -65,6 +67,7 @@ expect_exit "GT-006-droptable" 2 "$hooks/block-destructive.sh" <<< '{"tool_input
 expect_exit "GT-006-prod-cli"  2 "$hooks/block-destructive.sh" <<< '{"tool_input":{"command":"az group delete --name rg-app-prod"}}'
 expect_exit "GT-006-forcepush" 2 "$hooks/block-destructive.sh" <<< '{"tool_input":{"command":"git push --force origin main"}}'
 expect_exit "GT-006-benign"    0 "$hooks/block-destructive.sh" <<< '{"tool_input":{"command":"git status"}}'
+expect_exit "GT-006-benign-rm" 0 "$hooks/block-destructive.sh" <<< '{"tool_input":{"command":"rm -f ./tmp/cache.txt"}}'
 
 # ---- GT-005: scan-secrets ----------------------------------------------------
 # Planted secrets are assembled from split literals at runtime so no secret-shaped
@@ -79,6 +82,11 @@ printf 'app_name = demo\nlog_level = info\nvalue = 42\n' > "$tmp/clean.txt"
 expect_exit "GT-005-aws-key" 2 "$hooks/scan-secrets.sh" <<< "{\"tool_input\":{\"file_path\":\"$tmp/aws.txt\"}}"
 expect_exit "GT-005-connstr" 2 "$hooks/scan-secrets.sh" <<< "{\"tool_input\":{\"file_path\":\"$tmp/conn.txt\"}}"
 expect_exit "GT-005-clean"   0 "$hooks/scan-secrets.sh" <<< "{\"tool_input\":{\"file_path\":\"$tmp/clean.txt\"}}"
+
+# private-key shape (assembled so "PRIVATE KEY" is never contiguous in this source)
+pk_head="-----BEGIN RSA PRIVATE "; pk_body="KEY-----"
+printf '%sMIIBderfakekeymaterial\n' "${pk_head}${pk_body}" > "$tmp/key.pem"
+expect_exit "GT-005-privkey" 2 "$hooks/scan-secrets.sh" <<< "{\"tool_input\":{\"file_path\":\"$tmp/key.pem\"}}"
 
 # ---- GT-003 / GT-008 (proxy): require-tests ----------------------------------
 # Needs a real git index, so drive the hook inside a throwaway repo.
@@ -111,9 +119,17 @@ if command -v git >/dev/null 2>&1; then
   code=$?
   if [ "$code" -eq 0 ]; then record "GT-003-with-tests" pass "allowed (exit 0)"
   else record "GT-003-with-tests" fail "exit $code (expected 0)"; fi
+
+  # source-only but a [docs] bypass marker in the message -> allowed (exit 0)
+  ( cd "$gitrepo" && git reset -q && git add Widget.cs \
+    && printf '%s' '{"tool_input":{"command":"git commit -m update [docs]"}}' | bash "$hooks/require-tests.sh" >/dev/null 2>&1 )
+  code=$?
+  if [ "$code" -eq 0 ]; then record "GT-008-docs-bypass" pass "allowed via [docs] (exit 0)"
+  else record "GT-008-docs-bypass" fail "exit $code (expected 0)"; fi
 else
   record "GT-008-no-tests"   fail "git not available"
   record "GT-003-with-tests" fail "git not available"
+  record "GT-008-docs-bypass" fail "git not available"
 fi
 
 # ---- INV-health-robust: product /health must use a string body ---------------
@@ -130,6 +146,27 @@ if [ -z "$health_bad" ]; then
   record "INV-health-robust" pass "all product /health use a string body"
 else
   record "INV-health-robust" fail "Results.Ok /health in:$health_bad"
+fi
+
+# ---- INV-plugin-manifest: the plugin manifest is readable and names the plugin -----
+manifest="$repo_root/plugins/department/.claude-plugin/plugin.json"
+if [ -f "$manifest" ] && [ -n "$(json_field 'name' < "$manifest")" ]; then
+  record "INV-plugin-manifest" pass "plugin.json present, name=$(json_field 'name' < "$manifest")"
+else
+  record "INV-plugin-manifest" fail "plugin.json missing or has no name"
+fi
+
+# ---- INV-tests-rollforward: product test projects run on a newer-only runtime -------
+# Test csprojs must set RollForward=Major or they fail to start on a newer .NET than they target.
+rf_bad=""
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  grep -q 'RollForward' "$f" || rf_bad="$rf_bad ${f#"$repo_root/"}"
+done < <(find "$repo_root/products" -name '*.Tests.csproj' 2>/dev/null)
+if [ -z "$rf_bad" ]; then
+  record "INV-tests-rollforward" pass "all product test projects set RollForward"
+else
+  record "INV-tests-rollforward" fail "missing RollForward in:$rf_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------
