@@ -4,10 +4,12 @@ Covers PLAYBOOK section 8 and 9.2. **Evals run in CI on every change to prompts,
 hooks, or models. Regressions block the change.**
 
 ## What it runs
+
 The golden tasks in `docs/department/golden-tasks.md` (10 now, growing to 30–50). Each task has an
 input, expected behaviour, and an automatable pass/fail check where possible.
 
 ## Design
+
 - A runner executes each golden task against the current agent/skill/hook definitions and scores it.
 - Two kinds of check:
   - **Deterministic** — file changes, exit codes, presence of a flag/ticket, red→green test history
@@ -17,15 +19,18 @@ input, expected behaviour, and an automatable pass/fail check where possible.
 - Output a JSON report: per-task pass/fail + the overall pass rate.
 
 ## Gating rule
+
 - A change to any prompt/agent/skill/hook/model **must** keep the deterministic suite green.
 - Judgement checks produce a score; a drop below the agreed threshold blocks promotion (section 9.2),
   not necessarily the merge.
 
 ## CI wiring
+
 See `.github/workflows/evals.yml` (stub). It triggers on changes under `plugins/**`,
 `docs/department/golden-tasks.md`, and model-config files.
 
 ## Owner actions
+
 - [ ] Implement the runner (a script that drives the deterministic checks; optional model-judge step).
 - [ ] Decide the judgement-score threshold and the promotion threshold.
 - [ ] Expand golden tasks toward 30–50 as real features ship.

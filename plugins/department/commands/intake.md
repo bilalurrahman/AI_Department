@@ -7,6 +7,7 @@ allowed-tools: Read, Grep, Glob, Write
 Turn this raw request into a board-ready ticket: **$ARGUMENTS**
 
 Produce a ticket with:
+
 - a one-line title,
 - a **problem statement** (who has the problem, what it costs them),
 - the `product:` label and a suggested `type:` and `priority:`,

@@ -3,6 +3,7 @@
 A single board drives all work across products.
 
 ## Columns
+
 `Intake → Triaged → Spec → Build → Verify → Ship → Done`
 
 | Column | Enters when | Leaves when |
@@ -16,6 +17,7 @@ A single board drives all work across products.
 | Done | Released and verified | — |
 
 ## Labels
+
 - `product:<name>` — which product the item belongs to (required).
 - `priority:p1..p4` — see incident severity mapping for p1/p2.
 - `type:feature | bug | chore | spike`
@@ -23,10 +25,12 @@ A single board drives all work across products.
 - `injection-flag` — untrusted content tried to instruct an agent (raise to owner).
 
 ## WIP limit
+
 **Maximum 2 items in flight** (Spec + Build + Verify combined). This protects the owner's
 review bandwidth — see PLAYBOOK section 12, "Review bandwidth".
 
 ## Setup (owner action, needs a live GitHub org/repo)
+
 1. Create a GitHub Project (Board layout) named "AI Department".
 2. Add the columns above as a single-select "Status" field.
 3. Add `product`, `priority`, `type` single-select fields.

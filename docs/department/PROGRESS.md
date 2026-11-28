@@ -10,6 +10,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ## Phase 0 — Foundations
 
 ### Repo and process
+
 - [x] Department repo created and structure laid out — 2026-11-28
 - [x] Product template repo skeleton (`templates/product-template/`) — 2026-11-28
 - [x] Board definition (GitHub Projects): columns, `product` label, WIP limit 2 — `docs/department/board.md` — 2026-11-28
@@ -20,6 +21,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Definition of Done (section 10) — `docs/department/definition-of-done.md` — 2026-11-28
 
 ### Pipeline and environments
+
 - [x] CI on every PR: build, unit tests, lint, dependency scan, secret scan, static analysis — `.github/workflows/ci.yml` (template: `templates/product-template/.github/workflows/ci.yml`) — 2026-11-28
 - [x] CD to staging on merge; production deploy is a manual **GATE** — `templates/product-template/.github/workflows/cd-staging.yml` — 2026-11-28
 - [~] Infrastructure as code for all environments (Bicep) — stub only — `templates/product-template/infra/` — 2026-11-28
@@ -27,6 +29,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Database migrations versioned and tested in CI — `templates/product-template/db/` — 2026-11-28
 
 ### Platform and safety
+
 - [~] Model access through one gateway / single config point — documented, not provisioned — `docs/department/model-gateway.md` — 2026-11-28
 - [x] Secrets in a vault; rotation plan written — `docs/department/secrets-and-rotation.md` — 2026-11-28
 - [x] Hard monthly cost cap per provider key, alerts at 50% / 80% — `docs/department/cost-control.md` — 2026-11-28
@@ -34,11 +37,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] AI usage policy written (section 9.1) — `docs/department/ai-usage-policy.md` — 2026-11-28
 
 ### Observability and recovery
+
 - [~] Logs, metrics, error tracking wired into the template — config stubs — `docs/department/observability.md` — 2026-11-28
 - [x] Backups and a tested restore (record restore time) — plan written, restore test **TODO** — `docs/department/backup-and-recovery.md` — 2026-11-28
 - [x] Runbook template and incident severity levels (section 9.6) — `docs/runbooks/template.md`, `docs/department/incident-management.md` — 2026-11-28
 
 ### Exit criteria (verify before declaring Phase 0 done)
+
 - [ ] A trivial change goes PR → staging fully through CI with no manual steps *(needs a live GitHub repo + Azure staging — owner action)*
 - [ ] A restore test has been done and the restore time recorded *(owner action, needs a real DB)*
 - [ ] The owner can explain every gate
@@ -52,6 +57,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ## Phase 1 — Core flow with agents
 
 ### Department plugin (`plugins/department/`)
+
 - [x] Plugin manifest + marketplace (`.claude-plugin/plugin.json`, repo `.claude-plugin/marketplace.json`) — 2026-11-28
 - [x] Subagents: `planner`, `builder`, `gatekeeper`, `ops` — 2026-11-28
 - [x] Skills: `write-spec`, `write-adr`, `review-pr`, `release-checklist` — 2026-11-28
@@ -60,16 +66,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Plugin/agent/skill/hook syntax verified against official Claude Code docs — 2026-11-28
 
 ### Orchestration & knowledge
+
 - [x] Orchestrator behaviour (the feature flow + gates) — `docs/department/orchestrator.md` — 2026-11-28
 - [x] Knowledge layer v1 (repo files + code search; vector store only on eval evidence) — `knowledge-layer.md` — 2026-11-28
 - [x] Golden tasks v1 (10) — `docs/department/golden-tasks.md` — 2026-11-28
 
 ### Exit criteria (not met — need a real product + live infra)
+
 - [ ] One real feature/product shipped through every step *(blocked: first product unconfirmed — §14 Q4)*
 - [ ] ≥80% of PRs pass CI on first run *(needs live repo)*
 - [ ] Cost per feature measured *(needs live runs + billing)*
 
 ## Phase 2 — Autonomy and operations (scaffolded)
+
 - [x] Autonomous agent specs: triage, dependency updater, release, incident, stale cleanup — `autonomous-agents.md` — 2026-11-28
 - [x] Config stubs: `dependabot.yml`, scheduled `triage.yml` (product template) — 2026-11-28
 - [x] Metrics dashboard design — `dashboard.md` — 2026-11-28
@@ -77,6 +86,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [ ] Agent traces stored and searchable *(owner action)*
 
 ## Phase 3 — Scale and hardening (scaffolded)
+
 - [x] Eval harness design + CI stub — `eval-harness.md`, `.github/workflows/evals.yml` — 2026-11-28
 - [x] Senior-engineer onboarding pack — `onboarding.md` — 2026-11-28
 - [x] Quarterly review template — `quarterly-review.md` — 2026-11-28
@@ -86,6 +96,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ---
 
 ## Open questions (PLAYBOOK section 14) — status
+
 1. Stack — **confirmed**: .NET, SQL Server, Angular, containers; CI/CD + board on GitHub; cloud Azure. (ADR 0002)
 2. Hosting and cloud — Azure assumed; **confirm subscription/region before Phase 1**.
 3. Data and compliance — **unconfirmed**. See `docs/department/data-classification.md` (defaults, needs owner sign-off).
