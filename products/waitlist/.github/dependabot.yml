@@ -1,0 +1,18 @@
+# Dependency updater (Phase 2, L3): opens PRs with updates; never merges.
+# Kill switch: delete this file or disable Dependabot for the repo.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: "/backend"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: ["type:chore", "deps"]
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: ["type:chore", "deps"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }
+    labels: ["type:chore", "deps"]
