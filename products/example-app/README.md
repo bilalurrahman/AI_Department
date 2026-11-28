@@ -7,7 +7,7 @@ Implements spec [`001-self-service-data-export`](../../docs/specs/001-self-servi
 
 - [x] **Slice 1** — JSON export **scope filter** (a user's export contains only their own records) + unit tests.
 - [x] **Slice 2** — `GET /export` HTTP endpoint behind the `SelfServeExport` feature flag + integration tests.
-- [ ] Slice 3 — CSV format (one file per entity).
+- [x] **Slice 3** — CSV format via `?format=csv` (RFC 4180 escaping) + unit & integration tests.
 - [ ] Slice 4 — async job + time-limited blob delivery.
 - [ ] Slice 5 — step-up re-auth (replaces the `X-User-Id` header) + audit logging.
 
@@ -31,4 +31,5 @@ cd backend/tests && dotnet test
 ### The endpoint
 
 - `GET /export` with header `X-User-Id: <id>` → `200` with the caller's own records as JSON.
+- `GET /export?format=csv` → `200` `text/csv` (same scope; RFC 4180 quoting). Default is JSON.
 - Flag `SelfServeExport` off (default) → `404` (feature invisible). No `X-User-Id` → `401`.
