@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- CI has the net8 runtime; this dev box only has net10, so roll forward to run locally. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>
