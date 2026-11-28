@@ -1,7 +1,7 @@
 name: CI
 
-# CI for the department repo itself (docs + config). The product template has its own
-# full build/test pipeline at templates/product-template/.github/workflows/ci.yml.
+# CI for the department repo: docs + config (checks job) and the .NET products under products/
+# (dotnet job). The product template also carries its own pipeline for repos created from it.
 
 on:
   pull_request:
@@ -39,3 +39,26 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           echo "Reminder: update docs/department/PROGRESS.md for any completed checklist item."
+
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build & test all products
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          projects=(products/**/tests/*.Tests.csproj)
+          if [ ${#projects[@]} -eq 0 ]; then
+            echo "No product test projects found — nothing to test."
+            exit 0
+          fi
+          for proj in "${projects[@]}"; do
+            echo "::group::dotnet test $proj"
+            dotnet test "$proj" -c Release
+            echo "::endgroup::"
+          done
