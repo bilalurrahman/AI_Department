@@ -20,11 +20,13 @@ Phase 1.
 | Learn | `ops` | Metrics review, new tickets | none |
 
 ## Rules
+
 - One item in flight through Spec/Build/Verify at a time (WIP limit 2 — see `board.md`).
 - An agent stops and reports rather than guessing when inputs are ambiguous.
 - No agent merges, deploys to production, changes secrets, or runs migrations on shared DBs.
 - Every gate is an explicit owner action; the orchestrator never self-approves.
 
 ## State tracking
+
 - The board (`product:` + Status field) is the source of truth for where an item is.
 - Each step updates the ticket and links the spec/PR.

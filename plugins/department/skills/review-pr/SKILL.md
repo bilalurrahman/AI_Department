@@ -8,6 +8,7 @@ allowed-tools: Read, Grep, Glob, Bash(git diff *), Bash(gh pr view *), Bash(gh p
 Review: **$ARGUMENTS** (read-only — do not edit code).
 
 Check and report findings as `file:line`:
+
 - **Correctness** vs the linked spec; edge cases; error handling.
 - **Security**: secrets in the diff, injection, authz, data exposure, unsafe deps.
 - **Tests**: present and meaningful; coverage not reduced. Missing tests on a feature PR is

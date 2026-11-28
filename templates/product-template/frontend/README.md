@@ -2,7 +2,7 @@
 
 This is a placeholder. Generate the real app:
 
-```
+```bash
 npx @angular/cli@latest new product-frontend --directory . --routing --style scss
 ```
 

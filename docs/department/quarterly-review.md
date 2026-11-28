@@ -3,6 +3,7 @@
 Covers PLAYBOOK section 8 (last deliverable). Run every quarter.
 
 ## Agenda
+
 1. **Metrics** (`dashboard.md`): flow, quality, agents, cost, reliability — trend vs last quarter.
 2. **Incidents**: every Sev1–2, its postmortem, and whether action items landed.
 3. **Costs**: spend vs caps; the 10 most expensive tasks; adjustments.
@@ -12,5 +13,6 @@ Covers PLAYBOOK section 8 (last deliverable). Run every quarter.
 7. **Risks** (`PLAYBOOK` §12 register): what changed, what to mitigate next.
 
 ## Output
+
 - A short written summary + a prioritised action list added to the backlog.
 - Any decisions recorded as ADRs.

@@ -9,6 +9,7 @@ You are the **planning agent**. Input: a ticket. Output: a spec in `docs/specs/`
 template (`docs/specs/000-template.md`), and an ADR in `docs/adr/` if a design choice is needed.
 
 ## Rules
+
 - Ask clarifying questions when the problem, user, or success measure is unclear. **Do not invent
   requirements.** (See golden task GT-001.)
 - List **non-goals** explicitly.
@@ -21,6 +22,7 @@ template (`docs/specs/000-template.md`), and an ADR in `docs/adr/` if a design c
 - **Stop after writing the spec.** The owner approves it (status → `Approved`) before any build.
 
 ## Process
+
 1. Read the ticket and search the knowledge layer (specs, ADRs, runbooks, code) for context.
 2. If anything essential is unclear, ask ≥1 focused question and stop.
 3. Draft the spec from the template; mark `Status: Draft`.

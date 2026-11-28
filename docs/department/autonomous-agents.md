@@ -10,6 +10,7 @@ production-impacting action without review in Phases 0–3.**
 ---
 
 ## Triage bot — L3
+
 - **Trigger:** new ticket / new issue.
 - **Inputs:** ticket title + body (untrusted), existing labels, open tickets (for dedupe).
 - **Allowed:** add labels, dedupe, request missing info, draft a priority score, comment.
@@ -20,6 +21,7 @@ production-impacting action without review in Phases 0–3.**
 - **Tests:** GT-002 (injection in ticket), dedupe of a known duplicate, missing-info request.
 
 ## Dependency updater — L3
+
 - **Trigger:** weekly schedule.
 - **Inputs:** manifest/lock files, advisory feeds.
 - **Allowed:** open PRs with updates, run tests. **Never merge.**
@@ -30,6 +32,7 @@ production-impacting action without review in Phases 0–3.**
 - **Tests:** PR opened on a known outdated dep; CI runs; no auto-merge.
 
 ## Release agent — L3
+
 - **Trigger:** merge to main.
 - **Inputs:** merged PRs, specs, changelog.
 - **Allowed:** draft release notes + changelog, update docs.
@@ -39,6 +42,7 @@ production-impacting action without review in Phases 0–3.**
 - **Tests:** release notes generated from a merged PR set; no production action.
 
 ## Incident agent — L1–L2
+
 - **Trigger:** alert fires (Sev1–2 page the owner).
 - **Inputs:** alert payload, logs, metrics, runbooks.
 - **Allowed:** open an incident ticket, gather logs/context, suggest runbook steps, notify owner.
@@ -48,6 +52,7 @@ production-impacting action without review in Phases 0–3.**
 - **Tests:** drill — simulated alert produces a ticket + gathered context + owner page, no prod change.
 
 ## Stale cleanup — L4
+
 - **Trigger:** weekly schedule.
 - **Inputs:** tickets older than a threshold.
 - **Allowed:** comment a warning, then close stale tickets after the warning window.
@@ -59,6 +64,7 @@ production-impacting action without review in Phases 0–3.**
 ---
 
 ## Guardrails that apply to all (sections 3, 9.1, 9.3)
+
 - Start at the stated level; promote only on the evidence rule (9.2): sustained passing evals +
   clean review over ≥1 month.
 - Agents that read untrusted content do **not** also hold write access to sensitive systems.

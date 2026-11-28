@@ -7,5 +7,6 @@
     "MD041": false  // first line heading
   },
   "globs": ["**/*.md"],
-  "ignores": ["node_modules", "**/node_modules"]
+  // PLAYBOOK.md is a verbatim copy of the external source document — not repo-authored, not style-policed.
+  "ignores": ["node_modules", "**/node_modules", "docs/department/PLAYBOOK.md"]
 }
