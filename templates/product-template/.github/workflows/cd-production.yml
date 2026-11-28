@@ -31,7 +31,9 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy
-        run: echo "TODO: production deploy for ${{ github.event.inputs.release_tag }} (stub)"
+        run: |
+          echo "TODO - production deploy for ${{ github.event.inputs.release_tag }} (stub)"
 
       - name: Verify + be ready to roll back
-        run: echo "TODO: smoke test; rollback plan per the feature's spec"
+        run: |
+          echo "TODO - smoke test; rollback plan per the feature's spec"

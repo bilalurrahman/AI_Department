@@ -42,7 +42,9 @@ jobs:
           ConnectionStrings__Default: ${{ secrets.STAGING_DB_CONNECTION }}
 
       - name: Build & push container, deploy app
-        run: echo "TODO: docker build/push + az containerapp update (stub — needs real registry/app)"
+        run: |
+          echo "TODO - docker build/push + az containerapp update (stub, needs real registry/app)"
 
       - name: Smoke test staging
-        run: echo "TODO: curl health endpoint, assert 200 (stub)"
+        run: |
+          echo "TODO - curl health endpoint, assert 200 (stub)"
