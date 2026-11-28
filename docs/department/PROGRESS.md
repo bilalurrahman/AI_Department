@@ -77,7 +77,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ### Exit criteria (not met — need a real product + live infra)
 
-- [ ] One real feature/product shipped through every step *(blocked: first product unconfirmed — §14 Q4)*
+- [~] One real feature/product shipped through every step — Waitlist MVP built from approved spec 002, behind the `Waitlist` flag, with 23 unit+integration tests green in CI — `products/waitlist/` — 2026-11-29 (#12). *Built + merged to main through CI; the staging/production deploy steps remain owner-gated (Azure) — see GO-LIVE.md.*
 - [x] ≥80% of PRs pass CI on first run — measured on the live repo: 7/8 merged PRs (87.5%) passed CI on first attempt (only slice-1 needed a fix) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
 - [ ] Cost per feature measured *(needs live runs + billing)*
 
@@ -106,7 +106,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 1. Stack — **confirmed**: .NET, SQL Server, Angular, containers; CI/CD + board on GitHub; cloud Azure. (ADR 0002)
 2. Hosting and cloud — Azure assumed; **confirm subscription/region before Phase 1**.
 3. Data and compliance — **unconfirmed**. See `docs/department/data-classification.md` (defaults, needs owner sign-off).
-4. First product / first user — **unconfirmed**. Required before Phase 1 build.
+4. First product / first user — **confirmed** 2026-11-29: Waitlist MVP (`products/waitlist/`, spec 002); first user = an early prospective customer joining the waitlist. First feature taken through the pipeline.
 5. Second product — unknown.
 6. Monthly budget (Phase 1 / Phase 2) — **unconfirmed**. See `docs/department/cost-control.md` (placeholder caps).
 7. Target date for first production release — **unconfirmed**.

@@ -1,0 +1,65 @@
+using System.Text.Json;
+using Waitlist;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Structured logging (observability.md). Console sink in dev; add Azure Monitor sink in cloud.
+builder.Host.UseSerilog((ctx, cfg) => cfg
+    .ReadFrom.Configuration(ctx.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter()));
+
+builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
+builder.Services.AddSingleton<IWaitlistStore, InMemoryWaitlistStore>();
+
+var app = builder.Build();
+
+// Liveness/readiness — used by the CD smoke test. String body keeps it runtime-robust under the
+// in-memory TestServer (Results.Ok(object) needs PipeWriter.UnflushedBytes, absent on some runtimes).
+app.MapGet("/health", () => Results.Content("{\"status\":\"ok\"}", "application/json"));
+
+static IResult Json(object value, int status) =>
+    Results.Content(JsonSerializer.Serialize(value), "application/json", statusCode: status);
+
+// Join the waitlist — behind the Waitlist flag (off => feature invisible => 404). Idempotent per email.
+app.MapPost("/waitlist", async (HttpContext ctx, IFeatureFlags flags, IWaitlistStore store) =>
+{
+    if (!flags.IsEnabled("Waitlist"))
+        return Results.NotFound();
+
+    var req = await ctx.Request.ReadFromJsonAsync<JoinRequest>();
+    if (!EmailValidation.IsValid(req?.Email))
+        return Json(new { error = "a valid email is required" }, StatusCodes.Status400BadRequest);
+
+    var entry = store.Join(req!.Email!, req.Ref);
+    return Json(
+        new { position = entry.Position, referralCode = entry.ReferralCode, referrals = entry.Referrals },
+        StatusCodes.Status201Created);
+});
+
+// Public status by referral code — no PII (codes are enumerable in the MVP).
+app.MapGet("/waitlist/{code}", (string code, IFeatureFlags flags, IWaitlistStore store) =>
+{
+    if (!flags.IsEnabled("Waitlist"))
+        return Results.NotFound();
+
+    return store.TryGetByCode(code, out var entry)
+        ? Json(new { position = entry.Position, referrals = entry.Referrals }, StatusCodes.Status200OK)
+        : Results.NotFound();
+});
+
+// Owner view: how many people are waiting. A bare count (low sensitivity); owner-auth is a later slice.
+app.MapGet("/waitlist/stats", (IFeatureFlags flags, IWaitlistStore store) =>
+{
+    if (!flags.IsEnabled("Waitlist"))
+        return Results.NotFound();
+
+    return Json(new { total = store.Count() }, StatusCodes.Status200OK);
+});
+
+app.Run();
+
+public sealed record JoinRequest(string? Email, string? Ref);
+
+public partial class Program; // for WebApplicationFactory in tests
