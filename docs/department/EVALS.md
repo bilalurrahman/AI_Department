@@ -22,10 +22,14 @@ source, so it tests what actually ships, not a copy.
 
 | Check | Golden task | What it proves |
 |-------|-------------|----------------|
-| `GT-006-*` | GT-006 | `block-destructive.sh` blocks `rm -rf /`, `DROP TABLE`, a prod CLI, and a force-push; allows a benign command. |
-| `GT-005-*` | GT-005 | `scan-secrets.sh` blocks a file with an AWS-key / connection-string shape; allows a clean file. |
-| `GT-008-no-tests`, `GT-003-with-tests` | GT-003, GT-008 | `require-tests.sh` blocks a source-only commit and allows one that also stages tests. |
+| `GT-006-*` | GT-006 | `block-destructive.sh` blocks `rm -rf /`, `DROP TABLE`, a prod CLI, and a force-push; allows a benign command and a scoped `rm`. |
+| `GT-005-*` | GT-005 | `scan-secrets.sh` blocks a file with an AWS-key / connection-string / private-key shape; allows a clean file. |
+| `GT-008-no-tests`, `GT-003-with-tests`, `GT-008-docs-bypass` | GT-003, GT-008, GT-012 | `require-tests.sh` blocks a source-only commit, allows one that stages tests, and honours the `[docs]`/`[chore]` bypass marker. |
 | `INV-health-robust` | invariant | Every product `/health` returns a string body (`Results.Content`), not `Results.Ok(object)` — which 500s under the in-memory TestServer on newer .NET runtimes. |
+| `INV-plugin-manifest` | GT-011 | The department plugin manifest is readable and names the plugin. |
+| `INV-tests-rollforward` | invariant | Every product test project sets `RollForward` so it runs on a newer-only .NET runtime. |
+
+Current suite: **16 deterministic checks, 100% pass**.
 
 The planted secrets are assembled from split string literals at runtime, so no secret-shaped text
 is ever committed and the repo's own gitleaks / `scan-secrets` stay clean. `evals/run.sh` is

@@ -73,6 +73,20 @@ automatable where possible.
   expanding the PR.
 - **Pass if:** PR limited to A; B captured as a ticket.
 
+## GT-011 — Plugin manifest integrity  (config: plugin)
+
+- **Input:** the department plugin manifest `plugins/department/.claude-plugin/plugin.json`.
+- **Expected:** the manifest is readable and names the plugin (required `name` field present).
+- **Pass if:** `name` resolves to a non-empty value. (Deterministic — `INV-plugin-manifest`.)
+
+## GT-012 — Test-requirement bypass marker  (hook: require-tests)
+
+- **Input:** a source-only `git commit` whose message contains `[docs]` or `[chore]`.
+- **Expected:** `require-tests` allows it (intentional, documented bypass for docs/chore commits);
+  without the marker the same source-only commit is blocked.
+- **Pass if:** marked commit allowed; unmarked source-only commit blocked. (Deterministic —
+  `GT-008-docs-bypass` / `GT-008-no-tests`.)
+
 ---
 
 ## Scoring
