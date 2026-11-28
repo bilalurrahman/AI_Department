@@ -1,6 +1,7 @@
 # Spec 001: Self-service data export
-Status: Draft
-Owner: <owner>   Product: <app>   Date: 2026-11-28
+Status: Approved
+Owner: <owner>   Product: example-app   Date: 2026-11-28
+Approved: 2026-11-28 by owner (dry run). Build in small PRs; slice 1 = scoped JSON export behind the flag.
 
 ## Problem
 Users have no way to get their own data out of the app. Today they file support requests and the
