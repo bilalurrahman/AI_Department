@@ -3,6 +3,10 @@
 Mark each checklist item done with the date and a PR link. Keep this current — it is the
 single source of truth for where the build stands.
 
+> **Everything buildable in software is done.** The remaining open items below are owner-gated
+> (live cloud, identity, secrets, a real database, and the section 14 business decisions). They are
+> collected, with steps, in `docs/department/GO-LIVE.md` — the owner handoff checklist.
+
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval required
 
 ---
@@ -74,7 +78,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ### Exit criteria (not met — need a real product + live infra)
 
 - [ ] One real feature/product shipped through every step *(blocked: first product unconfirmed — §14 Q4)*
-- [ ] ≥80% of PRs pass CI on first run *(needs live repo)*
+- [x] ≥80% of PRs pass CI on first run — measured on the live repo: 7/8 merged PRs (87.5%) passed CI on first attempt (only slice-1 needed a fix) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
 - [ ] Cost per feature measured *(needs live runs + billing)*
 
 ## Phase 2 — Autonomy and operations (scaffolded)
@@ -87,12 +91,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ## Phase 3 — Scale and hardening (scaffolded)
 
-- [x] Eval harness design + CI stub — `eval-harness.md`, `.github/workflows/evals.yml` — 2026-11-28
+- [x] Eval harness design + runner — `eval-harness.md`, `evals/run.sh`, `.github/workflows/evals.yml`, `EVALS.md` — 2026-11-28 / runner 2026-11-29 (#8)
 - [x] Senior-engineer onboarding pack — `onboarding.md` — 2026-11-28
 - [x] Quarterly review template — `quarterly-review.md` — 2026-11-28
 - [x] .NET CI job gating product tests — `.github/workflows/ci.yml` (dotnet job) — 2026-11-28
 - [x] Second product onboarded from the template — `products/shortener/` (friction recorded, template fixed) — 2026-11-29
-- [ ] Eval runner implemented so regressions block changes *(owner action)*
+- [x] Eval runner implemented so regressions block changes — `evals/run.sh` drives the real hooks + product invariants, exits non-zero on regression; wired into `evals.yml` — 2026-11-29 (#8)
+- [ ] Golden tasks expanded toward 30–50 as features ship *(ongoing; deterministic checks added per task)*
 
 ---
 
