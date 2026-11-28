@@ -34,8 +34,15 @@ cd frontend && npm ci && npm run lint && npm run build && npm test
 
 ## First steps when creating a real product
 
-1. Copy this folder to a new repo; rename `<Product name>`.
-2. Fill `CLAUDE.md` (purpose, exact commands).
-3. Write the first spec in `docs/specs` (department repo) and get it approved (GATE).
-4. Configure GitHub environments `staging` and `production` (production = required reviewers).
-5. Set up Azure OIDC federation + Key Vault; add `AZURE_*` and DB connection secrets.
+1. Copy this folder to a new repo (or `products/<name>/` in the department repo); rename `<Product name>`.
+2. Rename the backend project to the product: `App.csproj`/`App.Tests.csproj` → `<Name>.csproj`,
+   the `namespace App` in `Program.cs`/`FeatureFlags.cs`, and the `App.Tests` test namespace.
+   Then **delete `backend/App.sln`** (it hard-codes the old names) and regenerate it with
+   `dotnet new sln && dotnet sln add ...` if you want one — `dotnet test` and CI don't need it.
+3. Fill `CLAUDE.md` (purpose, exact commands) and the README.
+4. Write the first spec in `docs/specs` (department repo) and get it approved (GATE).
+5. Configure GitHub environments `staging` and `production` (production = required reviewers).
+6. Set up Azure OIDC federation + Key Vault; add `AZURE_*` and DB connection secrets.
+
+> The csproj files set `RollForward=Major` so tests run on a newer-only .NET runtime, and `/health`
+> returns a JSON string (not `Results.Ok(object)`) so it works under the in-memory TestServer.

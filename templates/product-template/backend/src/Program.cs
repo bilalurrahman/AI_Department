@@ -13,8 +13,9 @@ builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
 
 var app = builder.Build();
 
-// Liveness/readiness — used by the CD smoke test.
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+// Liveness/readiness — used by the CD smoke test. String body keeps it runtime-robust under the
+// in-memory TestServer (Results.Ok(object) needs PipeWriter.UnflushedBytes, absent on some runtimes).
+app.MapGet("/health", () => Results.Content("{\"status\":\"ok\"}", "application/json"));
 
 app.MapGet("/", (IFeatureFlags flags) =>
     flags.IsEnabled("NewGreeting") ? "Hello, department!" : "Hello.");
