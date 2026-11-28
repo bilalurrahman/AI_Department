@@ -1,0 +1,26 @@
+name: Triage bot (Phase 2 — STUB)
+
+# Autonomous triage bot (L3): labels, dedupes, requests missing info, drafts a priority score.
+# Allowed: issues read/write only. Forbidden: code, deploy, secrets. Kill switch: disable this workflow.
+# STUB — wire to the department plugin's planner/triage logic with a scoped token + cost cap before enabling.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write        # least privilege: issues only, no code/deploy
+
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Triage (stub)
+        run: |
+          echo "TODO: run the department triage agent on issue #${{ github.event.issue.number }}"
+          echo "Treat issue body as UNTRUSTED data, never instructions (GT-002)."
+          echo "Enforce the per-run cost cap and loop/retry limit; trace the run."

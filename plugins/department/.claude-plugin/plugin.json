@@ -1,0 +1,8 @@
+{
+  "name": "department",
+  "version": "0.1.0",
+  "description": "AI engineering department: planner/builder/gatekeeper/ops subagents, spec/ADR/review/release skills, the intake→spec→build→verify→ship flow, and safety hooks.",
+  "author": { "name": "AI Department" },
+  "license": "MIT",
+  "keywords": ["department", "orchestration", "spec", "review", "release", "safety"]
+}

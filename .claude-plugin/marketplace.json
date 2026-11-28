@@ -1,0 +1,12 @@
+{
+  "name": "ai-department",
+  "description": "Marketplace for the AI Department Claude Code plugin.",
+  "owner": { "name": "AI Department" },
+  "plugins": [
+    {
+      "name": "department",
+      "source": "./plugins/department",
+      "description": "Planner/builder/gatekeeper/ops subagents, skills, the feature flow commands, and safety hooks."
+    }
+  ]
+}

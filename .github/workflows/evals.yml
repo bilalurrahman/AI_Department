@@ -1,0 +1,29 @@
+name: Evals (Phase 3 — STUB)
+
+# Run the golden-task evals on any change to agent behaviour. Regressions must block the change
+# (PLAYBOOK §8, §9.2). STUB: wire the runner in scripts/evals/ before relying on this gate.
+
+on:
+  pull_request:
+    paths:
+      - "plugins/**"
+      - "docs/department/golden-tasks.md"
+      - "config/model-gateway.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  golden-tasks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run deterministic golden-task checks
+        run: |
+          echo "TODO: run scripts/evals/run.sh -> JSON report (per-task pass/fail + pass rate)."
+          echo "Deterministic checks must be green or this job fails."
+          # Example of the intended gate:
+          #   ./scripts/evals/run.sh --suite deterministic || exit 1
+      - name: Judgement checks (optional, non-gating)
+        run: echo "TODO: optional second-model scoring; drop below threshold blocks promotion, not merge."

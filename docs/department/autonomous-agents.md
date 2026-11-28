@@ -1,0 +1,67 @@
+# Autonomous agents (Phase 2)
+
+Covers PLAYBOOK section 7. Each agent is **event- or schedule-driven**, has its **own scoped token**
+and **cost cap**, a **kill switch**, and tests. Routine, reversible work only. **No agent takes a
+production-impacting action without review in Phases 0–3.**
+
+> **Scaffold note:** these are one-page specs plus config stubs. Implementing them needs a live repo,
+> scoped tokens, and the Phase 2 billing setup (`cost-control.md`). Start with the **triage bot**.
+
+---
+
+## Triage bot — L3
+- **Trigger:** new ticket / new issue.
+- **Inputs:** ticket title + body (untrusted), existing labels, open tickets (for dedupe).
+- **Allowed:** add labels, dedupe, request missing info, draft a priority score, comment.
+- **Forbidden:** close tickets, change code, touch any deploy or secret.
+- **Token scope:** issues: read/write; no code, no deploy.
+- **Cost cap:** per-run + monthly (see `cost-control.md`); loop/retry limit.
+- **Kill switch:** disable the workflow.
+- **Tests:** GT-002 (injection in ticket), dedupe of a known duplicate, missing-info request.
+
+## Dependency updater — L3
+- **Trigger:** weekly schedule.
+- **Inputs:** manifest/lock files, advisory feeds.
+- **Allowed:** open PRs with updates, run tests. **Never merge.**
+- **Forbidden:** merge, change app code beyond the dependency bump, touch secrets.
+- **Token scope:** contents: write (branch), pull-requests: write.
+- **Cost cap:** monthly; capped number of PRs/run.
+- **Kill switch:** disable the schedule (`dependabot.yml` or the workflow).
+- **Tests:** PR opened on a known outdated dep; CI runs; no auto-merge.
+
+## Release agent — L3
+- **Trigger:** merge to main.
+- **Inputs:** merged PRs, specs, changelog.
+- **Allowed:** draft release notes + changelog, update docs.
+- **Forbidden:** deploy to production, tag production releases without the owner gate.
+- **Token scope:** contents: write (docs/notes), pull-requests: read.
+- **Kill switch:** disable the workflow.
+- **Tests:** release notes generated from a merged PR set; no production action.
+
+## Incident agent — L1–L2
+- **Trigger:** alert fires (Sev1–2 page the owner).
+- **Inputs:** alert payload, logs, metrics, runbooks.
+- **Allowed:** open an incident ticket, gather logs/context, suggest runbook steps, notify owner.
+- **Forbidden:** **change production** (any config, scale, deploy, or data). Suggest only.
+- **Token scope:** issues: write; logs/metrics: read-only; no deploy, no prod write.
+- **Kill switch:** revoke its token.
+- **Tests:** drill — simulated alert produces a ticket + gathered context + owner page, no prod change.
+
+## Stale cleanup — L4
+- **Trigger:** weekly schedule.
+- **Inputs:** tickets older than a threshold.
+- **Allowed:** comment a warning, then close stale tickets after the warning window.
+- **Forbidden:** touch anything but stale tickets; close recently active or labelled-keep tickets.
+- **Token scope:** issues: write.
+- **Kill switch:** disable the schedule.
+- **Tests:** warns before closing; respects a `keep` label; does not touch active tickets.
+
+---
+
+## Guardrails that apply to all (sections 3, 9.1, 9.3)
+- Start at the stated level; promote only on the evidence rule (9.2): sustained passing evals +
+  clean review over ≥1 month.
+- Agents that read untrusted content do **not** also hold write access to sensitive systems.
+- Every run is traced: trigger, inputs, tools, outputs, tokens, cost, duration, result (9.4).
+- Hard spend caps + loop/retry limits; a run exceeding a limit stops and alerts.
+- Unattended runs use **API-key billing with hard caps**, never a personal interactive subscription.

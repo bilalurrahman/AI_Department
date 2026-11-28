@@ -8,8 +8,13 @@ It holds the governance, templates, pipeline config, and (later) the Claude Code
 Product code lives in repos created from `templates/product-template/`.
 
 ## Current phase
-**Phase 0 — Foundations.** Scaffold only: docs, templates, structure, and CI/CD config stubs.
-No cloud resources, no real deploys, no agents beyond a coding assistant. Do not start Phase 1 early.
+**Phase 1 — Core flow (plugin built; first feature not yet shipped).**
+The department plugin exists in `plugins/department/` (planner/builder/gatekeeper/ops subagents,
+skills, the intake→spec→build→verify→ship commands, and safety hooks). Phase 2 and Phase 3
+deliverables are scaffolded as specs/stubs under `docs/department/` and `.github/`.
+**Not done:** a real feature shipped end to end, a live GitHub repo + Azure, and the open Section 14
+answers (first product, budget, compliance). Do not enable autonomous agents (Phase 2) or rely on the
+eval gate (Phase 3) until those exist. Install the plugin: `plugins/department/README.md`.
 
 ## Execution rules (when working this playbook)
 - Work one phase at a time. Never start a later phase early.

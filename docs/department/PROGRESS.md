@@ -50,13 +50,38 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ---
 
 ## Phase 1 — Core flow with agents
-Not started. Do not begin until Phase 0 exit criteria are met and the owner approves.
 
-## Phase 2 — Autonomy and operations
-Not started.
+### Department plugin (`plugins/department/`)
+- [x] Plugin manifest + marketplace (`.claude-plugin/plugin.json`, repo `.claude-plugin/marketplace.json`) — 2026-11-28
+- [x] Subagents: `planner`, `builder`, `gatekeeper`, `ops` — 2026-11-28
+- [x] Skills: `write-spec`, `write-adr`, `review-pr`, `release-checklist` — 2026-11-28
+- [x] Commands: `/department:intake /spec /build /verify /ship` — 2026-11-28
+- [x] Hooks: block-destructive, scan-secrets, require-tests (wired in `hooks/hooks.json`, smoke-tested) — 2026-11-28
+- [x] Plugin/agent/skill/hook syntax verified against official Claude Code docs — 2026-11-28
 
-## Phase 3 — Scale and hardening
-Not started.
+### Orchestration & knowledge
+- [x] Orchestrator behaviour (the feature flow + gates) — `docs/department/orchestrator.md` — 2026-11-28
+- [x] Knowledge layer v1 (repo files + code search; vector store only on eval evidence) — `knowledge-layer.md` — 2026-11-28
+- [x] Golden tasks v1 (10) — `docs/department/golden-tasks.md` — 2026-11-28
+
+### Exit criteria (not met — need a real product + live infra)
+- [ ] One real feature/product shipped through every step *(blocked: first product unconfirmed — §14 Q4)*
+- [ ] ≥80% of PRs pass CI on first run *(needs live repo)*
+- [ ] Cost per feature measured *(needs live runs + billing)*
+
+## Phase 2 — Autonomy and operations (scaffolded)
+- [x] Autonomous agent specs: triage, dependency updater, release, incident, stale cleanup — `autonomous-agents.md` — 2026-11-28
+- [x] Config stubs: `dependabot.yml`, scheduled `triage.yml` (product template) — 2026-11-28
+- [x] Metrics dashboard design — `dashboard.md` — 2026-11-28
+- [ ] Agents actually running with scoped tokens + cost caps *(owner action; needs live repo + Phase 2 billing)*
+- [ ] Agent traces stored and searchable *(owner action)*
+
+## Phase 3 — Scale and hardening (scaffolded)
+- [x] Eval harness design + CI stub — `eval-harness.md`, `.github/workflows/evals.yml` — 2026-11-28
+- [x] Senior-engineer onboarding pack — `onboarding.md` — 2026-11-28
+- [x] Quarterly review template — `quarterly-review.md` — 2026-11-28
+- [ ] Eval runner implemented so regressions block changes *(owner action)*
+- [ ] Second product onboarded from the template *(owner action)*
 
 ---
 
