@@ -1,12 +1,15 @@
-name: "Evals (Phase 3 stub)"
+name: "Evals (golden tasks)"
 
-# Run the golden-task evals on changes to agent behaviour. Regressions must block the change
-# (PLAYBOOK sections 8 and 9.2). STUB: wire scripts/evals/ before relying on this as a gate.
+# Deterministic golden-task evals. Regressions in the safety hooks or product invariants
+# must block the change (PLAYBOOK sections 8 and 9.2; docs/department/eval-harness.md).
+# The runner is docs-driven: see docs/department/EVALS.md.
 
 on:
   pull_request:
     paths:
       - "plugins/**"
+      - "evals/**"
+      - "products/**"
       - "docs/department/golden-tasks.md"
       - "config/model-gateway.yaml"
   workflow_dispatch: {}
@@ -19,10 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run deterministic golden-task checks
+      - name: Run deterministic golden-task evals
         run: |
-          echo "TODO: run scripts/evals/run.sh for a JSON report (per-task pass/fail + pass rate)."
-          echo "Deterministic checks must be green or this job fails."
+          chmod +x evals/run.sh
+          # Table -> stderr (shown live); JSON report -> file. Non-zero exit fails the gate.
+          evals/run.sh > "$RUNNER_TEMP/eval-report.json"
+      - name: Show JSON report
+        if: always()
+        run: cat "$RUNNER_TEMP/eval-report.json" || echo "no report produced"
       - name: Judgement checks (optional, non-gating)
         run: |
-          echo "TODO: optional second-model scoring; drop below threshold blocks promotion."
+          echo "Not yet automated: GT-001/007/008 judgement scoring needs a live agent run."
+          echo "These are reviewed by the owner or a second model; see docs/department/EVALS.md."
