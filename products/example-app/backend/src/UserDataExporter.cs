@@ -20,6 +20,10 @@ public static class UserDataExporter
         return JsonSerializer.Serialize(owned, Options);
     }
 
+    /// <summary>Number of records owned by the user — used for audit row counts.</summary>
+    public static int CountOwned(string userId, IEnumerable<UserRecord> allRecords) =>
+        allRecords.Count(r => r.OwnerUserId == userId);
+
     /// <summary>RFC 4180 CSV of the user's own records, header first. Values are quoted when needed.</summary>
     public static string ExportCsv(string userId, IEnumerable<UserRecord> allRecords)
     {

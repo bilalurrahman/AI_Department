@@ -3,13 +3,13 @@ using System.Text.Json;
 using ExampleApp.Export;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
 using Xunit;
 
 namespace ExampleApp.Tests;
 
-// Slice 2: GET /export is behind the SelfServeExport feature flag and returns only the caller's records.
+// Slices 2 & 5: GET /export is behind the SelfServeExport flag and requires a step-up token;
+// the caller identity comes from the token, and it returns only that user's records.
 public class ExportEndpointTests
 {
     private static WebApplicationFactory<Program> Factory(bool flagEnabled) =>
@@ -24,14 +24,13 @@ public class ExportEndpointTests
     public async Task Export_returns_404_when_flag_disabled()
     {
         using var client = Factory(false).CreateClient();
-        var req = new HttpRequestMessage(HttpMethod.Get, "/export");
-        req.Headers.Add("X-User-Id", "user-a");
-        var res = await client.SendAsync(req);
+        var token = await TestAuth.StepUpAsync(client, "user-a", "pw-a");
+        var res = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Get, "/export", token));
         Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
     }
 
     [Fact]
-    public async Task Export_returns_401_when_no_user_header()
+    public async Task Export_returns_401_without_a_step_up_token()
     {
         using var client = Factory(true).CreateClient();
         var res = await client.GetAsync("/export");
@@ -39,12 +38,19 @@ public class ExportEndpointTests
     }
 
     [Fact]
-    public async Task Export_returns_only_callers_records_when_flag_enabled()
+    public async Task Export_returns_401_with_an_invalid_token()
     {
         using var client = Factory(true).CreateClient();
-        var req = new HttpRequestMessage(HttpMethod.Get, "/export");
-        req.Headers.Add("X-User-Id", "user-a");
-        var res = await client.SendAsync(req);
+        var res = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Get, "/export", "not-a-real-token"));
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Export_returns_only_the_token_owners_records()
+    {
+        using var client = Factory(true).CreateClient();
+        var token = await TestAuth.StepUpAsync(client, "user-a", "pw-a");
+        var res = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Get, "/export", token));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var items = JsonSerializer.Deserialize<UserRecord[]>(await res.Content.ReadAsStringAsync())!;

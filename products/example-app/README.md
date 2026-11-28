@@ -9,15 +9,15 @@ Implements spec [`001-self-service-data-export`](../../docs/specs/001-self-servi
 - [x] **Slice 2** — `GET /export` HTTP endpoint behind the `SelfServeExport` feature flag + integration tests.
 - [x] **Slice 3** — CSV format via `?format=csv` (RFC 4180 escaping) + unit & integration tests.
 - [x] **Slice 4** — async job + time-limited (24h) blob delivery (in-memory simulation) + tests.
-- [ ] Slice 5 — step-up re-auth (replaces the `X-User-Id` header) + audit logging.
+- [x] **Slice 5** — step-up re-auth (replaces `X-User-Id`) + audit logging + tests. **Spec 001 complete.**
 
 ## Layout
 
 ```text
 backend/
-  src/     Export library (scope filter, serialization)
-  Api/     ASP.NET minimal API (GET /health, GET /export behind the flag)
-  tests/   xUnit unit + WebApplicationFactory integration tests
+  src/     Export library (scope filter, serialization, step-up tokens, blob store, audit log)
+  Api/     ASP.NET minimal API (auth/step-up, export endpoints, credentials stub)
+  tests/   xUnit unit + WebApplicationFactory integration tests (20 tests)
 ```
 
 ## Build & test
@@ -28,12 +28,18 @@ cd backend/tests && dotnet test
 
 (The test csproj targets net8.0 with RollForward=Major so it also runs on a net10-only dev box.)
 
-### The endpoint
+### The endpoints
+
+Authentication (slice 5): the caller re-authenticates to get a short-lived **step-up token**; the
+export endpoints derive the user id from that token, so it cannot be spoofed.
+
+- `POST /auth/step-up` body `{ "userId", "password" }` → `200 { token, expiresInSeconds }` (5 min);
+  bad credentials → `401`. Then send `Authorization: StepUp <token>` on export calls.
 
 Synchronous (slices 2–3):
 
-- `GET /export` with header `X-User-Id: <id>` → `200` with the caller's own records as JSON.
-- `GET /export?format=csv` → `200` `text/csv` (same scope; RFC 4180 quoting). Default is JSON.
+- `GET /export` → `200` with the token owner's records as JSON.
+- `GET /export?format=csv` → `200` `text/csv` (RFC 4180 quoting). Default is JSON.
 
 Asynchronous (slice 4 — the spec's model):
 
@@ -41,7 +47,10 @@ Asynchronous (slice 4 — the spec's model):
 - `GET /export/jobs/{id}` → `{ status, downloadUrl }` (`downloadUrl` set once `Ready`).
 - `GET /export/download/{token}` → the file; `410 Gone` once the 24h link has expired.
 
-All paths share the same gates: flag off (default) → `404`; no `X-User-Id` → `401`.
+Shared gates: flag off (default) → `404`; missing/invalid/expired step-up token → `401`. Every
+step-up and export is written to an audit log (who, when, format, row count).
 
-> The async flow is an **in-memory simulation** — a real deployment uses a queue + background worker
-> writing to Azure Blob Storage with a time-limited signed URL. Expiry is clock-injected and tested.
+> **Simulations:** the async flow (queue + worker + blob + signed URL), the step-up token store, and
+> the credential check are in-memory. A real deployment uses Azure Blob Storage and an identity
+> provider (OIDC step-up); **`SelfServeExport` must stay off until that IdP wiring replaces the
+> seeded credential stub.** Expiry (download links and step-up tokens) is clock-injected and tested.

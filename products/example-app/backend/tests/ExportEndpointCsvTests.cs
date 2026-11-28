@@ -6,7 +6,7 @@ using Xunit;
 
 namespace ExampleApp.Tests;
 
-// Slice 3: GET /export?format=csv returns the caller's records as text/csv.
+// Slices 3 & 5: GET /export?format=csv returns the token owner's records as text/csv.
 public class ExportEndpointCsvTests
 {
     private static WebApplicationFactory<Program> EnabledFactory() =>
@@ -18,12 +18,11 @@ public class ExportEndpointCsvTests
                 })));
 
     [Fact]
-    public async Task Export_csv_returns_text_csv_with_only_callers_rows()
+    public async Task Export_csv_returns_text_csv_with_only_the_token_owners_rows()
     {
         using var client = EnabledFactory().CreateClient();
-        var req = new HttpRequestMessage(HttpMethod.Get, "/export?format=csv");
-        req.Headers.Add("X-User-Id", "user-a");
-        var res = await client.SendAsync(req);
+        var token = await TestAuth.StepUpAsync(client, "user-a", "pw-a");
+        var res = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Get, "/export?format=csv", token));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("text/csv", res.Content.Headers.ContentType?.MediaType);
@@ -39,9 +38,8 @@ public class ExportEndpointCsvTests
     public async Task Export_defaults_to_json_when_no_format()
     {
         using var client = EnabledFactory().CreateClient();
-        var req = new HttpRequestMessage(HttpMethod.Get, "/export");
-        req.Headers.Add("X-User-Id", "user-a");
-        var res = await client.SendAsync(req);
+        var token = await TestAuth.StepUpAsync(client, "user-a", "pw-a");
+        var res = await client.SendAsync(TestAuth.WithStepUp(HttpMethod.Get, "/export", token));
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("application/json", res.Content.Headers.ContentType?.MediaType);

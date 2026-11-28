@@ -7,42 +7,75 @@ builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
 builder.Services.AddSingleton<IExportDataSource, InMemoryExportDataSource>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IBlobStore, InMemoryBlobStore>();
+builder.Services.AddSingleton<IStepUpTokens, InMemoryStepUpTokens>();
+builder.Services.AddSingleton<IAuditLog, InMemoryAuditLog>();
+builder.Services.AddSingleton<IUserCredentials, InMemoryUserCredentials>();
 builder.Services.AddSingleton<ExportJobService>();
+
+// Slice 5: a step-up token is valid for a short window after re-authentication.
+var stepUpTtl = TimeSpan.FromMinutes(5);
 
 static string NormalizeFormat(string? f) =>
     string.Equals(f, "csv", StringComparison.OrdinalIgnoreCase) ? "csv" : "json";
+
+// The caller's identity comes from a validated step-up token, never from a client-supplied header.
+static string? CallerFromStepUp(HttpContext ctx, IStepUpTokens tokens)
+{
+    const string scheme = "StepUp ";
+    var header = ctx.Request.Headers.Authorization.ToString();
+    if (!header.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+        return null;
+    return tokens.TryResolve(header[scheme.Length..].Trim(), out var userId) ? userId : null;
+}
 
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-// Slice 2: export the caller's own data as JSON, behind the SelfServeExport flag.
-// Order matters: a disabled feature is invisible (404); an enabled one still needs a caller (401).
-// A later slice replaces the X-User-Id header with real step-up re-authentication.
-app.MapGet("/export", (HttpContext ctx, IFeatureFlags flags, IExportDataSource data) =>
+// Slice 5: re-authenticate (step up) to obtain a short-lived token used for exports.
+app.MapPost("/auth/step-up", async (HttpContext ctx, IUserCredentials creds, IStepUpTokens tokens,
+    IAuditLog audit, IClock clock) =>
+{
+    var req = await ctx.Request.ReadFromJsonAsync<StepUpRequest>();
+    if (req is null || string.IsNullOrWhiteSpace(req.UserId) || !creds.Verify(req.UserId, req.Password ?? ""))
+        return Results.Unauthorized();
+
+    var token = tokens.Issue(req.UserId, clock.UtcNow + stepUpTtl);
+    audit.Record(new AuditEntry(clock.UtcNow, req.UserId, "step-up", null, 0));
+    var body = JsonSerializer.Serialize(new { token, expiresInSeconds = (int)stepUpTtl.TotalSeconds });
+    return Results.Content(body, "application/json");
+});
+
+// Synchronous export (slices 2–3). A disabled feature is invisible (404); an enabled one still needs
+// a valid step-up token (401). The user id comes from the token, so it cannot be spoofed.
+app.MapGet("/export", (HttpContext ctx, IFeatureFlags flags, IExportDataSource data,
+    IStepUpTokens tokens, IAuditLog audit, IClock clock) =>
 {
     if (!flags.IsEnabled("SelfServeExport"))
         return Results.NotFound();
 
-    var userId = ctx.Request.Headers["X-User-Id"].ToString();
-    if (string.IsNullOrWhiteSpace(userId))
+    var userId = CallerFromStepUp(ctx, tokens);
+    if (userId is null)
         return Results.Unauthorized();
 
     var records = data.GetAll();
-    return NormalizeFormat(ctx.Request.Query["format"]) == "csv"
+    var format = NormalizeFormat(ctx.Request.Query["format"]);
+    audit.Record(new AuditEntry(clock.UtcNow, userId, "export", format, UserDataExporter.CountOwned(userId, records)));
+
+    return format == "csv"
         ? Results.Content(UserDataExporter.ExportCsv(userId, records), "text/csv")
         : Results.Content(UserDataExporter.ExportJson(userId, records), "application/json");
 });
 
-// Slice 4: asynchronous export. POST creates a job (processed in the background in a real
-// deployment); the client polls the job, then downloads from a time-limited link (24h).
-app.MapPost("/export", (HttpContext ctx, IFeatureFlags flags, ExportJobService jobs) =>
+// Asynchronous export (slice 4). POST creates a job; the client polls it, then downloads from a
+// time-limited link. The job records its own audit entry when processed.
+app.MapPost("/export", (HttpContext ctx, IFeatureFlags flags, ExportJobService jobs, IStepUpTokens tokens) =>
 {
     if (!flags.IsEnabled("SelfServeExport"))
         return Results.NotFound();
 
-    var userId = ctx.Request.Headers["X-User-Id"].ToString();
-    if (string.IsNullOrWhiteSpace(userId))
+    var userId = CallerFromStepUp(ctx, tokens);
+    if (userId is null)
         return Results.Unauthorized();
 
     var job = jobs.Create(userId, NormalizeFormat(ctx.Request.Query["format"]));
