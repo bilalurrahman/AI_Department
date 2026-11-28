@@ -1,0 +1,14 @@
+# Gitleaks config. Extends the default ruleset; add allowlist entries for known test values.
+title = "AI Department gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secret test values in CI config"
+regexes = [
+  '''Your_strong_Passw0rd!''' # ephemeral SQL Server password used only in CI service containers
+]
+paths = [
+  '''templates/product-template/.github/workflows/ci\.yml'''
+]

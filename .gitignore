@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+coverage/
+*.trx
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+
+# Env / secrets — never commit
+.env
+*.local
+appsettings.*.local.json
+*.pfx
+*.key
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vs/
+.idea/

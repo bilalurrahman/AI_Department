@@ -1,0 +1,41 @@
+name: CI
+
+# CI for the department repo itself (docs + config). The product template has its own
+# full build/test pipeline at templates/product-template/.github/workflows/ci.yml.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Markdown lint
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: "**/*.md"
+
+      - name: Link check (docs)
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --offline docs/ README.md CLAUDE.md
+        continue-on-error: true
+
+      - name: PROGRESS.md updated reminder
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "Reminder: update docs/department/PROGRESS.md for any completed checklist item."
