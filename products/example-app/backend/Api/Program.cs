@@ -21,8 +21,11 @@ app.MapGet("/export", (HttpContext ctx, IFeatureFlags flags, IExportDataSource d
     if (string.IsNullOrWhiteSpace(userId))
         return Results.Unauthorized();
 
-    var json = UserDataExporter.ExportJson(userId, data.GetAll());
-    return Results.Content(json, "application/json");
+    var records = data.GetAll();
+    var format = ctx.Request.Query["format"].ToString();
+    return format.Equals("csv", StringComparison.OrdinalIgnoreCase)
+        ? Results.Content(UserDataExporter.ExportCsv(userId, records), "text/csv")
+        : Results.Content(UserDataExporter.ExportJson(userId, records), "application/json");
 });
 
 app.Run();
