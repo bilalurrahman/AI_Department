@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Waitlist;
 using Serilog;
 
@@ -11,7 +12,19 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
     .WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter()));
 
 builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
-builder.Services.AddSingleton<IWaitlistStore, InMemoryWaitlistStore>();
+
+// Store selection: SQL Server when a connection string is configured (prod/staging), else the
+// in-memory store (local dev and tests). Schema is owned by db/migrations — the app never creates it.
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddDbContext<WaitlistDbContext>(o => o.UseSqlServer(connectionString));
+    builder.Services.AddScoped<IWaitlistStore, SqlWaitlistStore>();
+}
+else
+{
+    builder.Services.AddSingleton<IWaitlistStore, InMemoryWaitlistStore>();
+}
 
 var app = builder.Build();
 
