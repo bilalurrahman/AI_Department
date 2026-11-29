@@ -1,6 +1,6 @@
 # Spec 006: Favourite songs — search the internet and keep a list
 
-Status: Approved
+Status: Shipped
 Owner: bilal   Product: Songs   Date: 2026-11-29
 
 > **Approved by the owner on 2026-11-29. Slice 1 (backend core) is shipped:** `ISongSearch` with the
@@ -18,8 +18,17 @@ Owner: bilal   Product: Songs   Date: 2026-11-29
 > `ConnectionStrings:Default`, `db/migrations/0001_init.sql`, and Sqlite-backed tests. Idempotency
 > moved to the unique index with the losing insert recovered —
 > [ADR 0006](../adr/0006-favourites-idempotency-at-the-index.md), because a double click in the UI
-> is a real race, not a theoretical one. **Slice 4 (containers) is still to do**, which is why this
-> spec is Approved rather than Shipped.
+> is a real race, not a theoretical one.
+>
+> **Slice 4 (containers) is shipped** (2026-11-30), and with it **this spec is Shipped**:
+> Dockerfiles for API and UI, a compose stack (db + migrate + api + web) reusing the single-origin
+> nginx proxy from [ADR 0005](../adr/0005-single-origin-container-proxy.md), and the CI `images`
+> job generalised to a matrix. `docker compose up` gives the whole product with persistence on by
+> default; favourites verified surviving a full `down`/`up`. Only the UI port is published — the
+> database is never exposed to the host.
+>
+> Deferred by design and **not** part of this spec: identity/per-user lists, audio playback,
+> playlists, and a search-result cache for the provider's rate limit.
 >
 > Intake: issue
 > [#24](https://github.com/bilalurrahman/AI_Department/issues/24) "create an app to add favourite

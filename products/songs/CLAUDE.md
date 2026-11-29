@@ -26,6 +26,9 @@ Versions pinned in csproj/package.json.
 - `frontend/` — Angular 19 standalone app (search, add, remove).
 - `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates
   the schema.**
+- `docker-compose.yml` + the two Dockerfiles — the local stack (db, migrate, api, web). Only `web`
+  is published; nginx proxies the API so the browser stays on one origin. `frontend/nginx.conf` and
+  `frontend/proxy.conf.json` do the same job for containers and `ng serve` — **keep them in step**.
 - The feature ships behind the `Songs` flag. The store is SQL Server when
   `ConnectionStrings:Default` is set, in-memory otherwise.
 - Decisions live in the department repo `docs/adr`. Read relevant ADRs before changing architecture.
