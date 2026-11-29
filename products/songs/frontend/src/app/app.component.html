@@ -1,0 +1,85 @@
+<!--
+  Every provider string below is bound as text ({{ }}), never innerHTML, and artwork goes through
+  artwork() so only absolute HTTPS URLs reach an img src. That is this product's XSS boundary
+  (products/songs/CLAUDE.md).
+-->
+<main class="wrap">
+  <h1>Favourite songs</h1>
+  <p class="sub">Search the internet for a song, then keep it in your list.</p>
+
+  <!-- Search -->
+  <section class="card">
+    <form (ngSubmit)="search()">
+      <label for="term">Song or artist</label>
+      <div class="row">
+        <input id="term" name="term" type="search" [(ngModel)]="term"
+               placeholder="bohemian rhapsody" autocomplete="off" />
+        <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search' }}</button>
+      </div>
+    </form>
+
+    @if (searchError) {
+      <p class="error" role="alert">{{ searchError }}</p>
+    }
+
+    @if (results.length) {
+      <ul class="list results">
+        @for (song of results; track song.providerTrackId) {
+          <li>
+            @if (artwork(song.artworkUrl); as art) {
+              <img class="art" [src]="art" [alt]="''" width="56" height="56" />
+            } @else {
+              <span class="art placeholder" aria-hidden="true">♪</span>
+            }
+            <span class="meta">
+              <strong>{{ song.title }}</strong>
+              <span class="muted">{{ song.artist }}@if (song.album) { · {{ song.album }} }</span>
+            </span>
+            <button type="button" class="ghost" (click)="add(song)"
+                    [disabled]="adding.has(song.providerTrackId)">
+              {{ adding.has(song.providerTrackId) ? 'Adding…' : isFavourite(song.providerTrackId) ? 'Added ✓' : 'Add' }}
+            </button>
+          </li>
+        }
+      </ul>
+    } @else if (searched && !searching && !searchError) {
+      <p class="muted empty">No songs matched that search.</p>
+    }
+  </section>
+
+  <!-- Favourites -->
+  <section class="card">
+    <h2>Your favourites</h2>
+
+    @if (favouritesError) {
+      <p class="error" role="alert">{{ favouritesError }}</p>
+    }
+
+    @if (loadingFavourites) {
+      <p class="muted">Loading…</p>
+    } @else if (favourites.length) {
+      <ul class="list">
+        @for (fav of favourites; track fav.id) {
+          <li>
+            @if (artwork(fav.artworkUrl); as art) {
+              <img class="art" [src]="art" [alt]="''" width="56" height="56" />
+            } @else {
+              <span class="art placeholder" aria-hidden="true">♪</span>
+            }
+            <span class="meta">
+              <strong>{{ fav.title }}</strong>
+              <span class="muted">{{ fav.artist }}@if (fav.album) { · {{ fav.album }} }</span>
+            </span>
+            <button type="button" class="ghost danger" (click)="remove(fav)"
+                    [disabled]="removing.has(fav.id)"
+                    [attr.aria-label]="'Remove ' + fav.title">
+              {{ removing.has(fav.id) ? 'Removing…' : 'Remove' }}
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted empty">Nothing yet — search above and add a song.</p>
+    }
+  </section>
+</main>

@@ -97,6 +97,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] .NET CI job gating product tests — `.github/workflows/ci.yml` (dotnet job) — 2026-11-28
 - [x] Second product onboarded from the template — `products/shortener/` (friction recorded, template fixed) — 2026-11-29
 - [x] Fourth product onboarded end to end through the board — `products/songs/` from issue #24 → spec 006 → build: `ISongSearch` + iTunes provider (no API key), in-memory favourites, four endpoints behind the `Songs` flag, 35 offline tests — 2026-11-29. *First product whose intake came through the live GitHub Projects board.*
+- [x] Songs is usable in a browser — `products/songs/frontend/` Angular UI (search, add, remove, favourites list), dev proxy so `npm start` reaches the backend on one origin, 22 offline tests including the untrusted-provider-content cases; CI `frontend` job generalised to a matrix so every product UI is gated — 2026-11-30 (#28, spec 006 slice 3). *Built ahead of SQL persistence on the owner's call: issue #24 asked for an app.*
 - [x] Eval runner implemented so regressions block changes — `evals/run.sh` drives the real hooks + product invariants, exits non-zero on regression; wired into `evals.yml` — 2026-11-29 (#8)
 - [ ] Golden tasks expanded toward 30–50 as features ship *(ongoing; deterministic checks added per task)*
 

@@ -4,13 +4,14 @@ Fourth product in the AI Department, built from an approved spec:
 [`docs/specs/006-favourite-songs.md`](../../docs/specs/006-favourite-songs.md). Search songs on the
 internet and keep a list of favourites.
 
-> **Slice 1 (backend core) shipped.** Search + favourites with an in-memory store, behind the `Songs`
-> flag. SQL persistence, the Angular UI, and containers are later slices.
+> **Slices 1 and 3 shipped.** Backend core (search + favourites with an in-memory store, behind the
+> `Songs` flag) and the Angular UI you can actually use. SQL persistence and containers are later
+> slices — which means **favourites are lost when the backend restarts**.
 
 ## Stack
 
 .NET 8 (minimal API), iTunes Search API for song lookup (**no API key, no OAuth**), in-memory store
-for now (SQL Server next slice), Angular (later slice), GitHub Actions.
+for now (SQL Server next slice), Angular 19, GitHub Actions.
 
 ## Build & test
 
@@ -69,9 +70,25 @@ Last.fm) would be owner-gated and is out of scope.
   strings and accepts **absolute HTTPS URLs only** — `http`, protocol-relative and `javascript:`
   URLs are dropped. The UI slice must render titles and artists as text, never as HTML.
 
+## Use it in a browser
+
+Backend in one terminal, UI in another:
+
+```bash
+cd backend/src && ASPNETCORE_URLS=http://localhost:5080 FeatureFlags__Songs=true dotnet run
+```
+
+```bash
+cd frontend && npm ci && npm start
+```
+
+Open <http://localhost:4200>. `npm start` proxies `/songs` and `/favourites` to the backend, so the
+browser stays on one origin and nothing needs CORS. See
+[`frontend/README.md`](frontend/README.md).
+
 ## Status
 
-Slice 1 shipped: `ISongSearch` with the iTunes provider, pure mapping, in-memory favourites store,
-and the four endpoints — 35 tests, all offline. Next: SQL persistence, then the Angular UI, then
-containers (reusing the single-origin nginx proxy from
+Slices 1 and 3 shipped: `ISongSearch` with the iTunes provider, pure mapping, in-memory favourites
+store, the four endpoints, and the Angular UI — all tests offline. Next: SQL persistence (favourites
+currently vanish on restart), then containers (reusing the single-origin nginx proxy from
 [ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md)).

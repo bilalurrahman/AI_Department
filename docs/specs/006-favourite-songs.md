@@ -5,9 +5,15 @@ Owner: bilal   Product: Songs   Date: 2026-11-29
 
 > **Approved by the owner on 2026-11-29. Slice 1 (backend core) is shipped:** `ISongSearch` with the
 > iTunes provider and the pure `ITunesMapping`, the in-memory favourites store, and the four
-> endpoints behind the `Songs` flag — 35 tests, none touching the network. **Slices 2–4 (SQL
-> persistence, Angular UI, containers) are still to do**, which is why this spec is Approved rather
-> than Shipped. Search limit confirmed at the proposed default of **25**.
+> endpoints behind the `Songs` flag — 35 tests, none touching the network. Search limit confirmed at
+> the proposed default of **25**.
+>
+> **Slice 3 (Angular UI) is shipped** (2026-11-30, out of order ahead of SQL persistence at the
+> owner's direction — the request in issue #24 was for an app you can use, and an in-memory list you
+> can see beats a persisted one you cannot): search box, results with artwork, add/remove, and the
+> favourites list, with a dev proxy so `npm start` talks to the backend on one origin. The CI
+> `frontend` job became a matrix so each product's UI is gated. **Slices 2 and 4 (SQL persistence,
+> containers) are still to do**, which is why this spec is Approved rather than Shipped.
 >
 > Intake: issue
 > [#24](https://github.com/bilalurrahman/AI_Department/issues/24) "create an app to add favourite
