@@ -37,8 +37,11 @@ services:
   # --- Migrations (one-shot) --------------------------------------------------------------------
   # Creates the database if absent, then applies db/migrations/*.sql in order. apply-migrations.sh
   # records each version in SchemaVersions and skips already-applied ones, so re-running is safe.
+  # Reuses the SQL Server image on purpose: it already ships sqlcmd (/opt/mssql-tools18/bin), bash,
+  # and a PCRE-capable grep (apply-migrations.sh needs grep -P), so there is no second image to pull
+  # and the client version always matches the server.
   migrate:
-    image: mcr.microsoft.com/mssql-tools18:latest
+    image: mcr.microsoft.com/mssql/server:2022-latest
     depends_on:
       db:
         condition: service_healthy
@@ -55,6 +58,22 @@ services:
         echo "Ensuring database [$$MSSQL_DB] exists..."
         sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b \
           -Q "IF DB_ID('$$MSSQL_DB') IS NULL CREATE DATABASE [$$MSSQL_DB];"
+
+        # The db healthcheck only proves *master* accepts connections. On a restart with an existing
+        # volume the user database can still be RECOVERING, which fails as "Cannot open database".
+        # Wait until the target database itself is connectable before migrating.
+        echo "Waiting for [$$MSSQL_DB] to come online..."
+        for i in $$(seq 1 60); do
+          if sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -d "$$MSSQL_DB" \
+               -Q "SELECT 1" > /dev/null 2>&1; then
+            echo "[$$MSSQL_DB] is online."
+            break
+          fi
+          sleep 2
+        done
+        # Final attempt without suppression, so a genuine failure surfaces instead of silently passing.
+        sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -d "$$MSSQL_DB" -Q "SELECT 1" > /dev/null
+
         echo "Applying migrations..."
         bash /db/apply-migrations.sh
     restart: "no"

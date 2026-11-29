@@ -181,8 +181,20 @@ environment stays **owner-gated** and is a later spec.
 
 ## Test plan
 
-- **CI (automated):** both images build on every PR; a broken Dockerfile fails the job. Existing
-  `dotnet`, `frontend`, `checks`, and `golden-tasks` jobs continue to gate as today.
+> **Verified end to end on 2026-11-29** against real Docker: UI served at `http://localhost:8080`,
+> join → position 1 + opaque code, case-insensitive rejoin idempotent, referral credited, stats
+> `401` without the owner key and `200` with it (leaderboard present, **no email in the payload**),
+> and **data survived a full `down`/`up`** (`total: 2` and the referral code still resolving after
+> restart) — proving real SQL persistence. Two defects were found and fixed in the process: the
+> `mssql-tools18:latest` image does not exist (migrations now reuse the SQL Server image, which
+> already ships `sqlcmd`), and the db healthcheck only proves *master* is up, so on a restart the
+> user database could still be RECOVERING and migrations failed — `migrate` now waits for the target
+> database to be connectable. CI gained an image-existence check, since `compose config` validates
+> syntax only and never resolves image references.
+
+- **CI (automated):** both images build on every PR, and every referenced image is checked to exist;
+  a broken Dockerfile or image reference fails the job. Existing `dotnet`, `frontend`, `checks`, and
+  `golden-tasks` jobs continue to gate as today.
 - **Manual (owner, scripted in the README) — the real verification for this spec:**
   1. `docker compose up` → UI reachable at `http://localhost:8080`.
   2. Join with an email → position `1` + a referral code returned.
