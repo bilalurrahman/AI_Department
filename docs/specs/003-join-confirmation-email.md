@@ -1,9 +1,13 @@
 # Spec 003: Waitlist join confirmation email
 
-Status: Approved
+Status: Shipped
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
 
 > Approved by the owner on 2026-11-29. Builds on the shipped Waitlist vertical (spec 002, PRs #12–#16).
+> **Shipped (no-cloud slice):** `IEmailSender` + logging sender, the `WaitlistConfirmation` composer,
+> the new-vs-rejoin store signal ([ADR 0003](../adr/0003-waitlist-join-outcome-signal.md)), and the
+> join trigger behind the `WaitlistEmails` flag — all tested. **Still owner-gated:** choosing and
+> wiring a real provider + its secret, from-address, and domain/SPF/DKIM (see GO-LIVE.md).
 > **GATE:** actually sending mail needs an email provider + an API secret, which is owner-gated
 > infra. The behaviour and composition in this spec are fully buildable and testable now behind an
 > `IEmailSender` abstraction (a logging/no-op sender is the default); the real provider is wired in a

@@ -6,15 +6,27 @@ namespace Waitlist;
 /// <summary>A public, PII-free snapshot of a waitlist entry.</summary>
 public sealed record WaitlistEntry(string Email, int Position, string ReferralCode, int Referrals);
 
+/// <summary>
+/// Result of a join: the entry plus whether this call created it (<c>IsNew</c> true) or returned an
+/// existing one (idempotent rejoin). Passthrough members let callers read the entry's fields
+/// directly. See ADR 0003.
+/// </summary>
+public readonly record struct JoinOutcome(WaitlistEntry Entry, bool IsNew)
+{
+    public int Position => Entry.Position;
+    public string ReferralCode => Entry.ReferralCode;
+    public int Referrals => Entry.Referrals;
+}
+
 public interface IWaitlistStore
 {
     /// <summary>
     /// Add <paramref name="email"/> to the waitlist. Idempotent per email: re-joining returns the
-    /// same position and code and never changes the count. If <paramref name="referredByCode"/>
-    /// matches an existing entry (and is not the joiner's own, and the joiner is new), that
-    /// referrer's <c>Referrals</c> is incremented by one.
+    /// same position and code, never changes the count, and reports <c>IsNew = false</c>. If
+    /// <paramref name="referredByCode"/> matches an existing entry (and is not the joiner's own, and
+    /// the joiner is new), that referrer's <c>Referrals</c> is incremented by one.
     /// </summary>
-    WaitlistEntry Join(string email, string? referredByCode);
+    JoinOutcome Join(string email, string? referredByCode);
 
     bool TryGetByCode(string code, [NotNullWhen(true)] out WaitlistEntry? entry);
 
@@ -37,13 +49,13 @@ public sealed class InMemoryWaitlistStore : IWaitlistStore
     private readonly Dictionary<string, Row> _byEmail = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Row> _byCode = new(StringComparer.Ordinal);
 
-    public WaitlistEntry Join(string email, string? referredByCode)
+    public JoinOutcome Join(string email, string? referredByCode)
     {
         email = email.Trim();
         lock (_lock)
         {
             if (_byEmail.TryGetValue(email, out var existing))
-                return Snapshot(existing); // idempotent — no new row, no referral credit
+                return new JoinOutcome(Snapshot(existing), IsNew: false); // idempotent — no new row, no credit
 
             var position = _rows.Count + 1;
             string code;
@@ -60,7 +72,7 @@ public sealed class InMemoryWaitlistStore : IWaitlistStore
                 referrer.Referrals++;
             }
 
-            return Snapshot(row);
+            return new JoinOutcome(Snapshot(row), IsNew: true);
         }
     }
 

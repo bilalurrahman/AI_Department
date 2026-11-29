@@ -54,14 +54,14 @@ public sealed class SqlWaitlistStore : IWaitlistStore
 
     public SqlWaitlistStore(WaitlistDbContext db) => _db = db;
 
-    public WaitlistEntry Join(string email, string? referredByCode)
+    public JoinOutcome Join(string email, string? referredByCode)
     {
         email = email.Trim();
         var normalized = email.ToUpperInvariant();
 
         var existing = _db.Entries.FirstOrDefault(x => x.NormalizedEmail == normalized);
         if (existing is not null)
-            return Snapshot(existing); // idempotent — no new row, no referral credit
+            return new JoinOutcome(Snapshot(existing), IsNew: false); // idempotent — no new row, no credit
 
         var position = _db.Entries.Count() + 1;
         string code;
@@ -84,7 +84,7 @@ public sealed class SqlWaitlistStore : IWaitlistStore
         }
 
         _db.SaveChanges();
-        return Snapshot(row);
+        return new JoinOutcome(Snapshot(row), IsNew: true);
     }
 
     public bool TryGetByCode(string code, [NotNullWhen(true)] out WaitlistEntry? entry)

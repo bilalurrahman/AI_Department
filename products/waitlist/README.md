@@ -20,7 +20,9 @@ cd backend/tests && dotnet test
 
 ## Endpoints
 
-All behind the `Waitlist` feature flag (off → every endpoint `404`).
+All behind the `Waitlist` feature flag (off → every endpoint `404`). New joiners also get a
+confirmation email when the `WaitlistEmails` flag is on (spec 003); the default sender logs and sends
+nothing, and a real provider is an owner-gated step.
 
 - `POST /waitlist` body `{ "email": "a@x.com", "ref": "<optional code>" }` →
   `201 { position, referralCode, referrals }`. Idempotent per email; invalid email → `400`.

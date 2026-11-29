@@ -20,7 +20,8 @@ department; the first built from an approved spec (`docs/specs/002-waitlist-mvp.
 ## Architecture
 
 - `backend/src` — minimal API + the `Waitlist` library (`IWaitlistStore`, email validation, opaque
-  random referral codes, and `OwnerAuth` for the owner-only stats endpoint).
+  random referral codes, `OwnerAuth` for the owner-only stats endpoint, and `IEmailSender` +
+  `WaitlistConfirmation` for join confirmation emails behind the `WaitlistEmails` flag).
 - `backend/tests` — xUnit unit + `WebApplicationFactory` integration tests.
 - The feature ships behind the `Waitlist` flag. The store is in-memory by default; when
   `ConnectionStrings:Default` is set, `SqlWaitlistStore` (EF Core) is used against the schema in
