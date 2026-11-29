@@ -62,3 +62,27 @@ jobs:
             dotnet test "$proj" -c Release
             echo "::endgroup::"
           done
+
+  # Angular frontend for the Waitlist product. Chrome is preinstalled on the GitHub runner, so the
+  # headless (no-sandbox) Karma launcher works without extra setup.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/waitlist/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: products/waitlist/frontend/package-lock.json
+
+      - name: Install (clean, from lockfile)
+        run: npm ci
+
+      - name: Build (production)
+        run: npm run build -- --configuration production
+
+      - name: Unit tests (headless)
+        run: npm test -- --watch=false
