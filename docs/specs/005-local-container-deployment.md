@@ -181,8 +181,6 @@ environment stays **owner-gated** and is a later spec.
 
 ## Test plan
 
-- **CI (automated):** both images build on every PR; a broken Dockerfile fails the job. Existing
-  `dotnet`, `frontend`, `checks`, and `golden-tasks` jobs continue to gate as today.
 > **Verified end to end on 2026-11-29** against real Docker: UI served at `http://localhost:8080`,
 > join → position 1 + opaque code, case-insensitive rejoin idempotent, referral credited, stats
 > `401` without the owner key and `200` with it (leaderboard present, **no email in the payload**),
@@ -194,6 +192,9 @@ environment stays **owner-gated** and is a later spec.
 > database to be connectable. CI gained an image-existence check, since `compose config` validates
 > syntax only and never resolves image references.
 
+- **CI (automated):** both images build on every PR, and every referenced image is checked to exist;
+  a broken Dockerfile or image reference fails the job. Existing `dotnet`, `frontend`, `checks`, and
+  `golden-tasks` jobs continue to gate as today.
 - **Manual (owner, scripted in the README) — the real verification for this spec:**
   1. `docker compose up` → UI reachable at `http://localhost:8080`.
   2. Join with an email → position `1` + a referral code returned.
