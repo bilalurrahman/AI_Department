@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Songs;
 using Serilog;
@@ -12,7 +13,20 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
     .WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter()));
 
 builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
-builder.Services.AddSingleton<IFavouritesStore, InMemoryFavouritesStore>();
+
+// Store selection: SQL Server when a connection string is configured, else in-memory (local dev
+// and tests). Schema is owned by db/migrations — the app never creates it. Same split as Waitlist,
+// so no environment is implicitly upgraded by this slice.
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddDbContext<SongsDbContext>(o => o.UseSqlServer(connectionString));
+    builder.Services.AddScoped<IFavouritesStore, SqlFavouritesStore>();
+}
+else
+{
+    builder.Services.AddSingleton<IFavouritesStore, InMemoryFavouritesStore>();
+}
 
 // Search provider. iTunes needs no key, so nothing here is a secret. An explicit timeout keeps a
 // slow provider from hanging a request; tests replace ISongSearch with a fake, so they never call out.

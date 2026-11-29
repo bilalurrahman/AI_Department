@@ -4,14 +4,15 @@ Fourth product in the AI Department, built from an approved spec:
 [`docs/specs/006-favourite-songs.md`](../../docs/specs/006-favourite-songs.md). Search songs on the
 internet and keep a list of favourites.
 
-> **Slices 1 and 3 shipped.** Backend core (search + favourites with an in-memory store, behind the
-> `Songs` flag) and the Angular UI you can actually use. SQL persistence and containers are later
-> slices — which means **favourites are lost when the backend restarts**.
+> **Slices 1, 2 and 3 shipped.** Backend core (search + favourites behind the `Songs` flag), the
+> Angular UI, and SQL persistence. Containers are the last slice. Favourites now survive a restart
+> **when a connection string is configured**; with no connection string the store is still in
+> memory, which is the default for local dev.
 
 ## Stack
 
-.NET 8 (minimal API), iTunes Search API for song lookup (**no API key, no OAuth**), in-memory store
-for now (SQL Server next slice), Angular 19, GitHub Actions.
+.NET 8 (minimal API), iTunes Search API for song lookup (**no API key, no OAuth**), EF Core 8 over
+SQL Server (in-memory store when no connection string is set), Angular 19, GitHub Actions.
 
 ## Build & test
 
@@ -56,6 +57,27 @@ All behind the `Songs` feature flag (off → every endpoint `404`, except `/heal
 | `FeatureFlags:Songs` | `false` | Off → every songs endpoint `404`. |
 | `Songs:SearchLimit` | `25` | Result cap. Missing/non-positive falls back to the default. |
 | `Songs:ProviderBaseUrl` | `https://itunes.apple.com/` | Not a secret — this provider needs no key. |
+| `ConnectionStrings:Default` | *(unset)* | Set → SQL Server store (favourites persist). Unset → in-memory. **This one is a secret** — supply it by environment or Key Vault, never in a committed file. |
+
+## Persistence
+
+With no connection string the store is in memory and the list is lost on restart. Set
+`ConnectionStrings__Default` and the app uses SQL Server instead:
+
+```bash
+ConnectionStrings__Default='Server=localhost,1433;Database=Songs;User Id=sa;Password=...;TrustServerCertificate=true' \
+  FeatureFlags__Songs=true dotnet run
+```
+
+**The app never creates the schema.** Apply `db/migrations/` first:
+
+```bash
+ConnectionStrings__Default='...' bash db/apply-migrations.sh
+```
+
+Idempotency is enforced by the unique index on `ProviderTrackId`, not by the application's read —
+so a double click cannot produce a duplicate or a `500`, whatever the interleaving. See
+[ADR 0006](../../docs/adr/0006-favourites-idempotency-at-the-index.md); do not drop that index.
 
 **No secrets.** The iTunes Search API requires no credential. A provider that needs one (Spotify,
 Last.fm) would be owner-gated and is out of scope.
@@ -88,7 +110,8 @@ browser stays on one origin and nothing needs CORS. See
 
 ## Status
 
-Slices 1 and 3 shipped: `ISongSearch` with the iTunes provider, pure mapping, in-memory favourites
-store, the four endpoints, and the Angular UI — all tests offline. Next: SQL persistence (favourites
-currently vanish on restart), then containers (reusing the single-origin nginx proxy from
-[ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md)).
+Slices 1–3 shipped: `ISongSearch` with the iTunes provider, pure mapping, the four endpoints, the
+Angular UI, and SQL persistence behind the same `IFavouritesStore` contract — 55 backend tests and
+22 frontend tests, all offline (the SQL store is verified against Sqlite, so CI needs no SQL
+Server). Next and last: containers, reusing the single-origin nginx proxy from
+[ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md).

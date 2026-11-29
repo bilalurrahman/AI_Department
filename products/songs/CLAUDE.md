@@ -20,10 +20,14 @@ Versions pinned in csproj/package.json.
 ## Architecture
 
 - `backend/src` — minimal API plus the `Songs` library: `ISongSearch` (+ `ITunesSongSearch` and the
-  pure `ITunesMapping`), `IFavouritesStore` (+ `InMemoryFavouritesStore`), and `IFeatureFlags`.
+  pure `ITunesMapping`), `IFavouritesStore` (+ `InMemoryFavouritesStore` and `SqlFavouritesStore`),
+  and `IFeatureFlags`.
 - `backend/tests` — xUnit unit tests + `WebApplicationFactory` integration tests.
-- The feature ships behind the `Songs` flag. The store is in-memory; a SQL implementation lands in a
-  later slice behind the same `IFavouritesStore` contract.
+- `frontend/` — Angular 19 standalone app (search, add, remove).
+- `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates
+  the schema.**
+- The feature ships behind the `Songs` flag. The store is SQL Server when
+  `ConnectionStrings:Default` is set, in-memory otherwise.
 - Decisions live in the department repo `docs/adr`. Read relevant ADRs before changing architecture.
 
 ## Hard rules for this product
@@ -36,6 +40,11 @@ Versions pinned in csproj/package.json.
   exception may escape unhandled.
 - **Favourites are one shared list** (no identity yet). Do not expose this beyond localhost, and
   treat adding per-user support as a breaking data change that needs its own spec.
+- **Never drop or weaken `UX_Favourites_ProviderTrackId`.** That unique index — not the store's
+  read-before-insert — is what makes adding idempotent under concurrency. See
+  [ADR 0006](../../docs/adr/0006-favourites-idempotency-at-the-index.md).
+- **Order favourites by `Id`, not `AddedAt`.** `Id` is insertion order and never ties, and SQLite
+  (which the tests run on) cannot `ORDER BY` a `DateTimeOffset` at all.
 
 ## Coding standards
 

@@ -12,8 +12,14 @@ Owner: bilal   Product: Songs   Date: 2026-11-29
 > owner's direction — the request in issue #24 was for an app you can use, and an in-memory list you
 > can see beats a persisted one you cannot): search box, results with artwork, add/remove, and the
 > favourites list, with a dev proxy so `npm start` talks to the backend on one origin. The CI
-> `frontend` job became a matrix so each product's UI is gated. **Slices 2 and 4 (SQL persistence,
-> containers) are still to do**, which is why this spec is Approved rather than Shipped.
+> `frontend` job became a matrix so each product's UI is gated.
+>
+> **Slice 2 (SQL persistence) is shipped** (2026-11-30): EF Core 8 `SqlFavouritesStore` selected by
+> `ConnectionStrings:Default`, `db/migrations/0001_init.sql`, and Sqlite-backed tests. Idempotency
+> moved to the unique index with the losing insert recovered —
+> [ADR 0006](../adr/0006-favourites-idempotency-at-the-index.md), because a double click in the UI
+> is a real race, not a theoretical one. **Slice 4 (containers) is still to do**, which is why this
+> spec is Approved rather than Shipped.
 >
 > Intake: issue
 > [#24](https://github.com/bilalurrahman/AI_Department/issues/24) "create an app to add favourite
