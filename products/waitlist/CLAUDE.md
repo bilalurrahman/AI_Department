@@ -22,8 +22,9 @@ department; the first built from an approved spec (`docs/specs/002-waitlist-mvp.
 - `backend/src` — minimal API + the `Waitlist` library (`IWaitlistStore`, email validation,
   position-derived referral codes).
 - `backend/tests` — xUnit unit + `WebApplicationFactory` integration tests.
-- The feature ships behind the `Waitlist` flag; the store is in-memory (swap for SQL + the `db/`
-  migrations in a later slice).
+- The feature ships behind the `Waitlist` flag. The store is in-memory by default; when
+  `ConnectionStrings:Default` is set, `SqlWaitlistStore` (EF Core) is used against the schema in
+  `db/migrations`. Both honour the same `IWaitlistStore` contract.
 - Decisions live in the department repo `docs/adr`. Read relevant ADRs before changing architecture.
 
 ## Coding standards

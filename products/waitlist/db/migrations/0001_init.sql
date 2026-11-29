@@ -1,4 +1,4 @@
--- Migration 0001: initial schema.
+-- Migration 0001: initial Waitlist schema.
 -- Migrations are versioned, forward-only, and applied in filename order by apply-migrations.sh.
 -- Each migration is idempotent where possible and recorded in SchemaVersions.
 
@@ -11,13 +11,22 @@ BEGIN
 END;
 GO
 
--- Example domain table (replace with real schema per the first approved spec).
-IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ExampleItems')
+-- Waitlist entries. NormalizedEmail (upper-invariant, set by the app) backs the case-insensitive
+-- idempotency index so it does not depend on the database collation. Code is the public, position-
+-- derived referral code. Matches the EF model in backend/src/WaitlistDb.cs.
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'WaitlistEntries')
 BEGIN
-    CREATE TABLE ExampleItems (
-        Id         INT IDENTITY(1,1) PRIMARY KEY,
-        Name       NVARCHAR(200) NOT NULL,
-        CreatedUtc DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME()
+    CREATE TABLE WaitlistEntries (
+        Id              INT IDENTITY(1,1) PRIMARY KEY,
+        Email           NVARCHAR(320) NOT NULL,
+        NormalizedEmail NVARCHAR(320) NOT NULL,
+        Position        INT           NOT NULL,
+        Code            NVARCHAR(32)  NOT NULL,
+        Referrals       INT           NOT NULL DEFAULT 0,
+        CreatedUtc      DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME()
     );
+
+    CREATE UNIQUE INDEX UX_WaitlistEntries_NormalizedEmail ON WaitlistEntries (NormalizedEmail);
+    CREATE UNIQUE INDEX UX_WaitlistEntries_Code            ON WaitlistEntries (Code);
 END;
 GO
