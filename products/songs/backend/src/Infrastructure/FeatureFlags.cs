@@ -1,4 +1,4 @@
-namespace Songs;
+namespace Songs.Infrastructure;
 
 /// <summary>
 /// Minimal feature-flag abstraction. Every risky change ships behind a flag (DoD + PLAYBOOK §5).

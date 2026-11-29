@@ -19,9 +19,20 @@ Versions pinned in csproj/package.json.
 
 ## Architecture
 
-- `backend/src` — minimal API plus the `Songs` library: `ISongSearch` (+ `ITunesSongSearch` and the
-  pure `ITunesMapping`), `IFavouritesStore` (+ `InMemoryFavouritesStore` and `SqlFavouritesStore`),
-  and `IFeatureFlags`.
+- `backend/src` — **organised in vertical slices** (spec 007). Code lives with its feature, not
+  with its layer:
+  - `Features/SongSearch/` — `ISongSearch`, `ITunesSongSearch`, the pure `ITunesMapping`, and the
+    search endpoint. Namespace `Songs.Features.SongSearch`.
+  - `Features/Favourites/` — `IFavouritesStore` (+ in-memory and SQL stores), `SongsDbContext`,
+    and the favourites endpoints. Namespace `Songs.Features.Favourites`.
+  - `Infrastructure/` — cross-cutting only: `IFeatureFlags`, the JSON result helper. Namespace
+    `Songs.Infrastructure`.
+  - `Program.cs` — **composition root only.** It builds, registers and maps; it holds no feature
+    logic apart from `/health`.
+- **Adding a feature = adding a folder under `Features/` plus two lines in `Program.cs`**
+  (`AddXxx` for services, `MapXxx` for endpoints). Do not put feature logic in `Program.cs`, and do
+  not reach into another slice: the single deliberate cross-slice reference is `SongResult`, which
+  `IFavouritesStore.Add` takes, and it is commented as such.
 - `backend/tests` — xUnit unit tests + `WebApplicationFactory` integration tests.
 - `frontend/` — Angular 19 standalone app (search, add, remove).
 - `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates
