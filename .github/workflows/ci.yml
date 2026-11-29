@@ -102,3 +102,25 @@ jobs:
 
       - name: Validate compose file
         run: docker compose -f products/waitlist/docker-compose.yml --env-file products/waitlist/.env.example config > /dev/null
+
+      # `compose config` only checks syntax — it never resolves image references, so a typo'd or
+      # non-existent tag sails through (it did: mssql-tools18:latest does not exist). Verify every
+      # referenced image actually resolves in the registry. manifest inspect does not download layers.
+      - name: Verify referenced images exist
+        run: |
+          set -euo pipefail
+          images=$(docker compose -f products/waitlist/docker-compose.yml \
+            --env-file products/waitlist/.env.example config --images | sort -u)
+          echo "$images"
+          failed=0
+          for img in $images; do
+            # Skip images this compose file builds locally — they have no registry entry.
+            case "$img" in waitlist-*|waitlist_*) echo "skip (built locally): $img"; continue ;; esac
+            if docker manifest inspect "$img" > /dev/null 2>&1; then
+              echo "ok:      $img"
+            else
+              echo "MISSING: $img"
+              failed=1
+            fi
+          done
+          exit $failed

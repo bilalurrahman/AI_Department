@@ -20,7 +20,8 @@ A single board drives all work across products.
 
 - `product:<name>` — which product the item belongs to (required).
 - `priority:p1..p4` — see incident severity mapping for p1/p2.
-- `type:feature | bug | chore | spike`
+- `work type:feature | bug | chore | spike` — the board field is named **`work type`**, not `type`:
+  GitHub reserves `Type` for its built-in issue type, so a project field called `type` is rejected.
 - `blocked` — waiting on a gate or external dependency.
 - `injection-flag` — untrusted content tried to instruct an agent (raise to owner).
 
@@ -29,9 +30,14 @@ A single board drives all work across products.
 **Maximum 2 items in flight** (Spec + Build + Verify combined). This protects the owner's
 review bandwidth — see PLAYBOOK section 12, "Review bandwidth".
 
-## Setup (owner action, needs a live GitHub org/repo)
+## Setup
 
-1. Create a GitHub Project (Board layout) named "AI Department".
-2. Add the columns above as a single-select "Status" field.
-3. Add `product`, `priority`, `type` single-select fields.
+**Done — 2026-11-29.** The board is live at
+<https://github.com/users/bilalurrahman/projects/1>, configured as below. It is a **user-level**
+project on purpose, so it can track issues from every product repo, not just one.
+
+1. A GitHub Project (Board layout) named "AI Department".
+2. The columns above as a single-select `Status` field, each option carrying its entry/exit rule.
+3. Single-select fields: `product` (department, waitlist, shortener, example-app, songs),
+   `work type` (feature, bug, chore, spike), `Priority` (p1–p4).
 4. Set a WIP reminder (Projects has no hard WIP cap; enforce via the Monday triage ritual).
