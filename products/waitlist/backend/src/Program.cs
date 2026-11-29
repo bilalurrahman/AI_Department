@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Waitlist;
 using Serilog;
 
@@ -12,6 +13,10 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
     .WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter()));
 
 builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
+
+// Email sender. Default logs and sends nothing (dev/CI/no-provider); a real provider sender is wired
+// via config in an owner-gated step (spec 003).
+builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
 
 // Store selection: SQL Server when a connection string is configured (prod/staging), else the
 // in-memory store (local dev and tests). Schema is owned by db/migrations — the app never creates it.
@@ -36,7 +41,8 @@ static IResult Json(object value, int status) =>
     Results.Content(JsonSerializer.Serialize(value), "application/json", statusCode: status);
 
 // Join the waitlist — behind the Waitlist flag (off => feature invisible => 404). Idempotent per email.
-app.MapPost("/waitlist", async (HttpContext ctx, IFeatureFlags flags, IWaitlistStore store) =>
+app.MapPost("/waitlist", async (HttpContext ctx, IFeatureFlags flags, IWaitlistStore store,
+    IEmailSender email, IConfiguration config, ILoggerFactory loggerFactory) =>
 {
     if (!flags.IsEnabled("Waitlist"))
         return Results.NotFound();
@@ -45,9 +51,30 @@ app.MapPost("/waitlist", async (HttpContext ctx, IFeatureFlags flags, IWaitlistS
     if (!EmailValidation.IsValid(req?.Email))
         return Json(new { error = "a valid email is required" }, StatusCodes.Status400BadRequest);
 
-    var entry = store.Join(req!.Email!, req.Ref);
+    var outcome = store.Join(req!.Email!, req.Ref);
+
+    // Confirmation email: new joiners only, behind the WaitlistEmails flag. Best-effort — a send
+    // failure never fails the join; failures are logged without the address (PII).
+    if (outcome.IsNew && flags.IsEnabled("WaitlistEmails"))
+    {
+        var baseUrl = config["Waitlist:PublicBaseUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+
+        var message = WaitlistConfirmation.Build(req.Email!, outcome.Position, outcome.ReferralCode, baseUrl);
+        try
+        {
+            await email.SendAsync(message, ctx.RequestAborted);
+        }
+        catch (Exception ex)
+        {
+            loggerFactory.CreateLogger("Waitlist.Email")
+                .LogWarning(ex, "Confirmation email failed for {Recipient}", EmailMasking.Mask(req.Email));
+        }
+    }
+
     return Json(
-        new { position = entry.Position, referralCode = entry.ReferralCode, referrals = entry.Referrals },
+        new { position = outcome.Position, referralCode = outcome.ReferralCode, referrals = outcome.Referrals },
         StatusCodes.Status201Created);
 });
 
