@@ -6,7 +6,10 @@ Read `docs/department/PLAYBOOK.md` before any department-setup work. Follow the 
 
 This repository runs an AI-assisted engineering department: one human owner supported by AI agents.
 It holds the governance, templates, pipeline config, and (later) the Claude Code department plugin.
-Product code lives in repos created from `templates/product-template/`.
+Product code lives under `products/<name>/`, scaffolded from `templates/product-template/`
+(`example-app`, `shortener`, `waitlist`, `songs`). The CI workflows glob `products/**`, so a product
+in this repo inherits the pipeline, the eval gate and the test jobs with no extra setup. Splitting a
+product into its own repo stays possible but is a deliberate, owner-approved move — not the default.
 
 ## Current phase
 
