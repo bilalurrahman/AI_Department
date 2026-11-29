@@ -62,11 +62,18 @@ app.MapGet("/waitlist/{code}", (string code, IFeatureFlags flags, IWaitlistStore
         : Results.NotFound();
 });
 
-// Owner view: how many people are waiting. A bare count (low sensitivity); owner-auth is a later slice.
-app.MapGet("/waitlist/stats", (IFeatureFlags flags, IWaitlistStore store) =>
+// Owner view: how many people are waiting. Owner-only — fail closed: with no key configured the
+// endpoint is not exposed (404); with a key, a non-matching/absent credential is 401.
+app.MapGet("/waitlist/stats", (HttpContext ctx, IFeatureFlags flags, IWaitlistStore store, IConfiguration config) =>
 {
     if (!flags.IsEnabled("Waitlist"))
         return Results.NotFound();
+
+    var configuredKey = config["Waitlist:StatsApiKey"];
+    if (!OwnerAuth.IsConfigured(configuredKey))
+        return Results.NotFound();
+    if (!OwnerAuth.IsAuthorized(OwnerAuth.ExtractKey(ctx.Request.Headers), configuredKey))
+        return Results.Unauthorized();
 
     return Json(new { total = store.Count() }, StatusCodes.Status200OK);
 });

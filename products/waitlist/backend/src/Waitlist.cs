@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
 
 namespace Waitlist;
 
@@ -45,7 +46,9 @@ public sealed class InMemoryWaitlistStore : IWaitlistStore
                 return Snapshot(existing); // idempotent — no new row, no referral credit
 
             var position = _rows.Count + 1;
-            var row = new Row { Email = email, Position = position, Code = ReferralCode.ForPosition(position) };
+            string code;
+            do { code = ReferralCode.NewOpaque(); } while (_byCode.ContainsKey(code));
+            var row = new Row { Email = email, Position = position, Code = code };
             _rows.Add(row);
             _byEmail[email] = row;
             _byCode[row.Code] = row;
@@ -84,25 +87,36 @@ public sealed class InMemoryWaitlistStore : IWaitlistStore
 }
 
 /// <summary>
-/// Deterministic, collision-free referral code from the 1-based position (base36, prefixed).
-/// MVP note: this makes codes enumerable, so the public status endpoint exposes no PII. Opaque
-/// codes are a later hardening slice (spec 002, risks).
+/// Opaque, high-entropy referral code: 80 random bits, Base32, "w-" prefix (e.g. "w-k7q2…", 18
+/// chars). NOT derived from position, so codes are not enumerable and leak nothing about queue
+/// order. Uniqueness is enforced by the store (and the DB unique index); callers regenerate on the
+/// astronomically rare collision. Hardening slice (spec 002, risks).
 /// </summary>
 public static class ReferralCode
 {
-    private const string Alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
+    // RFC 4648 Base32 lowercase, no padding — URL-safe and visually unambiguous.
+    private const string Base32 = "abcdefghijklmnopqrstuvwxyz234567";
 
-    public static string ForPosition(int position)
+    public static string NewOpaque()
     {
-        if (position <= 0) throw new ArgumentOutOfRangeException(nameof(position));
-        var n = position;
-        var chars = new Stack<char>();
-        while (n > 0)
+        Span<byte> bytes = stackalloc byte[10]; // 80 bits
+        RandomNumberGenerator.Fill(bytes);
+
+        var chars = new char[16]; // 80 / 5 bits per Base32 char
+        ulong buffer = 0;
+        var bits = 0;
+        var idx = 0;
+        foreach (var b in bytes)
         {
-            chars.Push(Alphabet[n % 36]);
-            n /= 36;
+            buffer = (buffer << 8) | b;
+            bits += 8;
+            while (bits >= 5)
+            {
+                bits -= 5;
+                chars[idx++] = Base32[(int)((buffer >> bits) & 0x1F)];
+            }
         }
-        return "w-" + new string(chars.ToArray());
+        return "w-" + new string(chars);
     }
 }
 

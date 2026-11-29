@@ -43,9 +43,10 @@ public sealed class WaitlistDbContext : DbContext
 /// PII-free snapshot out. Selected at startup when a connection string is configured.
 /// </summary>
 /// <remarks>
-/// MVP note: position is <c>Count + 1</c> and codes are position-derived, so two truly concurrent
-/// first-time joins can collide on the unique code index (one fails). Acceptable for the single
-/// instance MVP; opaque codes + a sequence are a later hardening slice (spec 002, risks).
+/// Codes are opaque and random (see <see cref="ReferralCode"/>). MVP note: position is
+/// <c>Count + 1</c>, so two truly concurrent first-time joins can compute the same position (a
+/// cosmetic duplicate); the unique indexes on email and code still hold. A DB sequence for position
+/// is a later hardening step.
 /// </remarks>
 public sealed class SqlWaitlistStore : IWaitlistStore
 {
@@ -63,12 +64,14 @@ public sealed class SqlWaitlistStore : IWaitlistStore
             return Snapshot(existing); // idempotent — no new row, no referral credit
 
         var position = _db.Entries.Count() + 1;
+        string code;
+        do { code = ReferralCode.NewOpaque(); } while (_db.Entries.Any(x => x.Code == code));
         var row = new WaitlistRow
         {
             Email = email,
             NormalizedEmail = normalized,
             Position = position,
-            Code = ReferralCode.ForPosition(position),
+            Code = code,
             Referrals = 0,
         };
         _db.Entries.Add(row);
