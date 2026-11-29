@@ -1,9 +1,15 @@
 # Spec 006: Favourite songs — search the internet and keep a list
 
-Status: Draft
+Status: Approved
 Owner: bilal   Product: Songs   Date: 2026-11-29
 
-> **Draft — needs owner approval before build.** Intake: issue
+> **Approved by the owner on 2026-11-29. Slice 1 (backend core) is shipped:** `ISongSearch` with the
+> iTunes provider and the pure `ITunesMapping`, the in-memory favourites store, and the four
+> endpoints behind the `Songs` flag — 35 tests, none touching the network. **Slices 2–4 (SQL
+> persistence, Angular UI, containers) are still to do**, which is why this spec is Approved rather
+> than Shipped. Search limit confirmed at the proposed default of **25**.
+>
+> Intake: issue
 > [#24](https://github.com/bilalurrahman/AI_Department/issues/24) "create an app to add favourite
 > songs". Fourth product. Owner decisions recorded 2026-11-29: code lives at **`products/songs/`**
 > in this repo (matching `waitlist`, `shortener`, `example-app` and the `products/**` CI globs), and
