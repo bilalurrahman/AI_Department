@@ -48,7 +48,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ### Exit criteria (verify before declaring Phase 0 done)
 
-- [ ] A trivial change goes PR → staging fully through CI with no manual steps *(needs a live GitHub repo + Azure staging — owner action)*
+- [~] A trivial change goes PR → staging fully through CI with no manual steps — **local container path built** (spec 005 PR A: Dockerfiles + compose with real SQL Server + automatic migrations, CI builds both images on every PR); still *(needs Azure staging for the cloud path — owner action)*
 - [ ] A restore test has been done and the restore time recorded *(owner action, needs a real DB)*
 - [ ] The owner can explain every gate
 

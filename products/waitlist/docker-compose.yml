@@ -1,0 +1,93 @@
+# Local Waitlist stack: SQL Server + migrations + API + UI (spec 005).
+#
+#   cp .env.example .env     # then edit .env — it is gitignored, never commit it
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# Only `web` is published. The API and SQL Server are reachable solely on the compose network, so
+# the database is never exposed to the host. The UI reaches the API through nginx on one origin
+# (ADR 0005). Requires ~2 GB RAM for the SQL Server container.
+#
+# LOCAL DEVELOPMENT ONLY — single-replica SQL Server with no HA, backups, or TLS.
+
+name: waitlist
+
+services:
+  # --- SQL Server -------------------------------------------------------------------------------
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env (copy .env.example)}
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      # Gate the migration step on SQL Server actually accepting connections, not just the port.
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  # --- Migrations (one-shot) --------------------------------------------------------------------
+  # Creates the database if absent, then applies db/migrations/*.sql in order. apply-migrations.sh
+  # records each version in SchemaVersions and skips already-applied ones, so re-running is safe.
+  migrate:
+    image: mcr.microsoft.com/mssql-tools18:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      MSSQL_DB: ${MSSQL_DB:-Waitlist}
+      ConnectionStrings__Default: "Server=db;Database=${MSSQL_DB:-Waitlist};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+    volumes:
+      - ./db:/db:ro
+    entrypoint: ["/bin/bash", "-euo", "pipefail", "-c"]
+    command:
+      - |
+        export PATH="/opt/mssql-tools18/bin:/opt/mssql-tools/bin:$$PATH"
+        echo "Ensuring database [$$MSSQL_DB] exists..."
+        sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b \
+          -Q "IF DB_ID('$$MSSQL_DB') IS NULL CREATE DATABASE [$$MSSQL_DB];"
+        echo "Applying migrations..."
+        bash /db/apply-migrations.sh
+    restart: "no"
+
+  # --- API --------------------------------------------------------------------------------------
+  api:
+    build:
+      context: ./backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      # Connection string set => the app selects SqlWaitlistStore over the in-memory store.
+      ConnectionStrings__Default: "Server=db;Database=${MSSQL_DB:-Waitlist};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      FeatureFlags__Waitlist: "true"
+      FeatureFlags__WaitlistEmails: "false"
+      # Empty => /waitlist/stats stays hidden (404). Set it in .env to use the owner endpoints.
+      Waitlist__StatsApiKey: ${WAITLIST_STATS_API_KEY:-}
+      Waitlist__PublicBaseUrl: "http://localhost:${WEB_PORT:-8080}"
+      Waitlist__LeaderboardSize: "10"
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  # --- UI + reverse proxy -----------------------------------------------------------------------
+  web:
+    build:
+      context: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  mssql-data:

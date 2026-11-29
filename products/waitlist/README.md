@@ -4,13 +4,14 @@ Third product in the AI Department, built from `templates/product-template` and 
 approved spec: [`docs/specs/002-waitlist-mvp.md`](../../docs/specs/002-waitlist-mvp.md). Lets a
 prospective customer join a product waitlist, get a position and a referral code, and check status.
 
-> Backend feature is working and tested, with an optional SQL Server store; the Angular frontend
-> and infra are the template's stubs (fill in as the product grows — see the spec's later slices).
+> Backend and Angular UI are working and tested, with an optional SQL Server store. The whole stack
+> runs locally in containers (spec 005). Azure infra is still the template's Bicep stub — cloud
+> deployment is owner-gated.
 
 ## Stack
 
 .NET 8 (minimal API), SQL Server via EF Core (selected when a connection string is set; in-memory
-otherwise), Angular (stub), Azure (Bicep stub), GitHub Actions.
+otherwise), Angular 19, Docker Compose for local deployment, Azure (Bicep stub), GitHub Actions.
 
 ## Build & test
 
@@ -35,6 +36,38 @@ nothing, and a real provider is an owner-gated step.
   `Waitlist:LeaderboardSize` (default 10), excluding zero-referral entries; no PII (opaque codes
   only). Spec 004.
 - `GET /health` → `200`.
+
+## Run the whole stack locally (Docker)
+
+Runs the UI, the API and **real SQL Server** in containers — no Azure, no cloud account (spec 005).
+Needs Docker with ~2 GB free RAM for the SQL Server container.
+
+```bash
+cd products/waitlist
+cp .env.example .env     # then edit .env — it is gitignored, never commit it
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. To stop, `docker compose down`; add `-v` to also drop the
+database volume (otherwise entries persist across restarts).
+
+What happens on `up`: SQL Server starts and is health-checked, a one-shot `migrate` service creates
+the database and applies `db/migrations/*.sql` (already-applied versions are skipped), then the API
+starts, and finally nginx serves the UI. The API only starts once migrations have succeeded, so the
+first run is not a race.
+
+Notes:
+
+- **Only the UI is published** (port `WEB_PORT`, default 8080). The API and SQL Server are reachable
+  only on the compose network — the database is never exposed to the host.
+- nginx serves the SPA *and* proxies `/waitlist` + `/health` to the API, so everything is one origin
+  and no CORS config exists. See [ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md).
+  Adding a brand-new top-level API path prefix means adding a matching `location` block in
+  `frontend/nginx.conf`; anything under `/waitlist` is already covered.
+- Set `WAITLIST_STATS_API_KEY` in `.env` to use the owner endpoints; left empty,
+  `/waitlist/stats` stays hidden (`404`).
+- This stack is **local development only** — single-replica SQL Server, no HA, no backups, no TLS.
+- `dotnet run` against the in-memory store still works exactly as before; containers are additive.
 
 ## Status
 
