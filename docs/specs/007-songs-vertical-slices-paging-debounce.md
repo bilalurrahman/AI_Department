@@ -1,9 +1,13 @@
 # Spec 007: Songs — vertical slices, paged favourites, debounced search
 
-Status: Draft
+Status: Approved
 Owner: bilal   Product: Songs   Date: 2026-11-30
 
-> **Draft — needs owner approval before any code moves.** Intake: issue
+> **Approved by the owner on 2026-11-30 — all three parts, with the drafted assumptions confirmed:**
+> scope is **`products/songs/backend` only** (OPEN 1), "rebound effect" means **debounce at 300 ms**
+> (OPEN 2), and the restructure **goes ahead now** rather than being deferred (OPEN 3).
+>
+> Intake: issue
 > [#30](https://github.com/bilalurrahman/AI_Department/issues/30) "Convert this Project to Vertical
 > Slicing", board item `product: songs`, `work type: feature`, p2, Triaged on 2026-11-30.
 >

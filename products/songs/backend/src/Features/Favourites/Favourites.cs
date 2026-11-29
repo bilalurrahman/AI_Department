@@ -1,4 +1,9 @@
-namespace Songs;
+// The one deliberate reference across slices: SongResult is the contract a search hit arrives in,
+// and IFavouritesStore.Add takes it. Duplicating the type here would mean mapping between two
+// identical records for no gain. Nothing else in this slice depends on SongSearch.
+using Songs.Features.SongSearch;
+
+namespace Songs.Features.Favourites;
 
 /// <summary>A saved favourite. <see cref="ProviderTrackId"/> is the identity used for idempotency.</summary>
 public sealed record Favourite(

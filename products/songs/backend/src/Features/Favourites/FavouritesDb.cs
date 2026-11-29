@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Songs.Features.SongSearch;
 
-namespace Songs;
+namespace Songs.Features.Favourites;
 
 /// <summary>
 /// One persisted favourite. <see cref="ProviderTrackId"/> carries a unique index — that index, not
