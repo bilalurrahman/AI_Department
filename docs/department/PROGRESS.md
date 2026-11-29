@@ -77,8 +77,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ### Exit criteria (not met — need a real product + live infra)
 
-- [~] One real feature/product shipped through every step — Waitlist MVP built from approved spec 002, behind the `Waitlist` flag, with 23 unit+integration tests green in CI — `products/waitlist/` — 2026-11-29 (#12). *Built + merged to main through CI; the staging/production deploy steps remain owner-gated (Azure) — see GO-LIVE.md.*
-- [x] ≥80% of PRs pass CI on first run — measured on the live repo: 7/8 merged PRs (87.5%) passed CI on first attempt (only slice-1 needed a fix) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
+- [~] One real feature/product shipped through every step — Waitlist built from approved spec 002, behind the `Waitlist` flag. Now a full vertical: backend MVP (#12), SQL Server persistence via EF Core verified on CI against Sqlite (#13), and the Angular customer-facing UI with its own CI job (#14) — `products/waitlist/` — 2026-11-29. 33 backend tests + 10 frontend tests green in CI. *Built + merged to main through CI; the staging/production deploy steps remain owner-gated (Azure) — see GO-LIVE.md.*
+- [x] ≥80% of PRs pass CI on first run — measured on the live repo: 9/10 merged PRs (90%) passed CI on first attempt (only slice-1 ever needed a fix; #13 and #14 passed first run) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
 - [ ] Cost per feature measured *(needs live runs + billing)*
 
 ## Phase 2 — Autonomy and operations (scaffolded)
