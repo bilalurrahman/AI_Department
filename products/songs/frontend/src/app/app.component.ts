@@ -20,9 +20,12 @@ export class AppComponent implements OnInit {
   results: SongResult[] = [];
   searched = false;
 
-  // Favourites state.
+  // Favourites state. The list is paged, so `favourites` accumulates across pages and
+  // `nextCursor` is non-null while there is more to fetch.
   favourites: Favourite[] = [];
+  nextCursor: string | null = null;
   loadingFavourites = false;
+  loadingMore = false;
   favouritesError: string | null = null;
 
   /** Track ids with an add in flight, so a button can disable itself without blocking the others. */
@@ -47,22 +50,50 @@ export class AppComponent implements OnInit {
     return this.favourites.some((f) => f.providerTrackId === providerTrackId);
   }
 
+  /** Loads the first page, replacing whatever is on screen. */
   loadFavourites(): void {
     this.favouritesError = null;
     this.loadingFavourites = true;
     this.songs.favourites().subscribe({
       next: (r) => {
         this.favourites = r.favourites ?? [];
+        this.nextCursor = r.nextCursor ?? null;
         this.loadingFavourites = false;
       },
       error: (e: HttpErrorResponse) => {
-        this.favouritesError =
-          e.status === 404
-            ? 'The songs feature is turned off on the server.'
-            : 'Could not load your favourites — try again.';
+        this.favouritesError = this.favouritesMessage(e);
         this.loadingFavourites = false;
       },
     });
+  }
+
+  /** Appends the next page. Does nothing when there is no more, or one is already in flight. */
+  loadMore(): void {
+    if (this.nextCursor === null || this.loadingMore) {
+      return;
+    }
+    this.favouritesError = null;
+    this.loadingMore = true;
+    this.songs.favourites(this.nextCursor).subscribe({
+      next: (r) => {
+        // Guard against a row arriving twice (it was added while paging, say): the list is keyed
+        // by id, and showing one favourite in two rows would look like a duplicate entry.
+        const known = new Set(this.favourites.map((f) => f.id));
+        this.favourites = [...this.favourites, ...(r.favourites ?? []).filter((f) => !known.has(f.id))];
+        this.nextCursor = r.nextCursor ?? null;
+        this.loadingMore = false;
+      },
+      error: (e: HttpErrorResponse) => {
+        this.favouritesError = this.favouritesMessage(e);
+        this.loadingMore = false;
+      },
+    });
+  }
+
+  private favouritesMessage(e: HttpErrorResponse): string {
+    return e.status === 404
+      ? 'The songs feature is turned off on the server.'
+      : 'Could not load your favourites — try again.';
   }
 
   search(): void {

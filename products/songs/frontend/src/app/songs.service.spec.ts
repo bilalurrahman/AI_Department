@@ -61,12 +61,30 @@ describe('SongsService', () => {
     req.flush({ id: 1 });
   });
 
-  it('lists favourites', () => {
+  it('lists favourites with a page size and no cursor on the first page', () => {
     service.favourites().subscribe((r) => expect(r.favourites.length).toBe(0));
 
-    const req = httpMock.expectOne('/favourites');
+    const req = httpMock.expectOne((r) => r.url === '/favourites');
     expect(req.request.method).toBe('GET');
-    req.flush({ favourites: [] });
+    expect(req.request.params.get('pageSize')).toBe('25');
+    expect(req.request.params.has('cursor')).toBeFalse();
+    req.flush({ favourites: [], nextCursor: null });
+  });
+
+  it('sends the cursor when one is given', () => {
+    service.favourites('CURSOR-1').subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === '/favourites');
+    expect(req.request.params.get('cursor')).toBe('CURSOR-1');
+    req.flush({ favourites: [], nextCursor: null });
+  });
+
+  it('omits the cursor for null, rather than sending the string "null"', () => {
+    service.favourites(null).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === '/favourites');
+    expect(req.request.params.has('cursor')).toBeFalse();
+    req.flush({ favourites: [], nextCursor: null });
   });
 
   it('deletes a favourite by id', () => {

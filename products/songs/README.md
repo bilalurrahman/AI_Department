@@ -45,7 +45,12 @@ All behind the `Songs` feature flag (off → every endpoint `404`, except `/heal
   "album": "...", "artworkUrl": "...", "previewUrl": "..." }` → `201` with the stored record.
   **Idempotent per `providerTrackId`** — adding the same track twice keeps one entry and does not
   error. Missing `providerTrackId` or `title` → `400`.
-- `GET /favourites` → `200 { favourites: [...] }`, newest first.
+- `GET /favourites?pageSize=<n>&cursor=<c>` → `200 { favourites: [...], nextCursor }`, newest
+  first, **one page at a time**. `pageSize` defaults to `25` and may not exceed `100`; `cursor`
+  comes from the previous response and is **opaque — do not parse it**. `nextCursor` is `null` on
+  the last page. An out-of-range `pageSize` or a malformed `cursor` is a `400` (rejected, not
+  silently clamped). Paging is **keyset**, pushed to the database, so a later page costs what the
+  first one costs and a deletion between pages cannot make it skip a row.
 - `DELETE /favourites/{id}` → `204`, or `404` if unknown.
 - `GET /health` → `200` (not gated by the flag).
 

@@ -19,6 +19,12 @@ public sealed record AddFavouriteRequest(
 /// </summary>
 public static class FavouritesEndpoints
 {
+    /// <summary>Page size when the client does not ask for one.</summary>
+    internal const int DefaultPageSize = 25;
+
+    /// <summary>Upper bound, so one request cannot ask for the whole table.</summary>
+    internal const int MaxPageSize = 100;
+
     /// <summary>
     /// Selects the store: SQL Server when a connection string is configured, else in-memory (local
     /// dev and tests). Schema is owned by db/migrations — the app never creates it.
@@ -82,13 +88,45 @@ public static class FavouritesEndpoints
             return Http.Json(Shape(store.Add(song)), StatusCodes.Status201Created);
         });
 
-        // List favourites, newest first.
-        app.MapGet("/favourites", (IFeatureFlags flags, IFavouritesStore store) =>
+        // List favourites, newest first, one page at a time (spec 007).
+        app.MapGet("/favourites", (IFeatureFlags flags, IFavouritesStore store, string? cursor, string? pageSize) =>
         {
             if (!flags.IsEnabled("Songs"))
                 return Results.NotFound();
 
-            return Http.Json(new { favourites = store.All().Select(Shape) }, StatusCodes.Status200OK);
+            // A bad page size is rejected, not silently clamped: quietly returning a different
+            // amount than asked for hides the client's bug. Absent is fine and takes the default.
+            var size = DefaultPageSize;
+            if (pageSize is not null)
+            {
+                if (!int.TryParse(pageSize, out size) || size < 1 || size > MaxPageSize)
+                    return Http.Json(
+                        new { error = $"pageSize must be a whole number between 1 and {MaxPageSize}" },
+                        StatusCodes.Status400BadRequest);
+            }
+
+            int? afterId = null;
+            if (cursor is not null)
+            {
+                if (!Cursor.TryDecode(cursor, out var decoded))
+                    return Http.Json(new { error = "cursor is not valid" }, StatusCodes.Status400BadRequest);
+                afterId = decoded;
+            }
+
+            // Ask for one more than the page: if it arrives there is another page, and the extra
+            // row is dropped. One query answers both "what is on this page" and "is there more".
+            var rows = store.Page(size + 1, afterId);
+            var hasMore = rows.Count > size;
+            var page = hasMore ? rows.Take(size).ToList() : rows;
+
+            return Http.Json(
+                new
+                {
+                    favourites = page.Select(Shape),
+                    // Null on the last page, so the client stops without a trailing empty request.
+                    nextCursor = hasMore && page.Count > 0 ? Cursor.Encode(page[^1].Id) : null,
+                },
+                StatusCodes.Status200OK);
         });
 
         // Remove a favourite.
