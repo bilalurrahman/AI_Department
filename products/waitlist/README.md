@@ -28,9 +28,12 @@ nothing, and a real provider is an owner-gated step.
   `201 { position, referralCode, referrals }`. Idempotent per email; invalid email → `400`.
 - `GET /waitlist/{code}` → `200 { position, referrals }` (no PII), or `404` if unknown. Codes are
   opaque (80-bit random), so they are not enumerable.
-- `GET /waitlist/stats` → `200 { total }` — **owner only**. Requires `Authorization: Bearer <key>`
-  or `X-Api-Key: <key>` (config `Waitlist:StatsApiKey`). Fail closed: no key configured → `404`;
-  wrong/absent key → `401`.
+- `GET /waitlist/stats` → `200 { total, topReferrers: [{ code, referrals, position }] }` —
+  **owner only**. Requires `Authorization: Bearer <key>` or `X-Api-Key: <key>` (config
+  `Waitlist:StatsApiKey`). Fail closed: no key configured → `404`; wrong/absent key → `401`.
+  `topReferrers` ranks entries by referrals (desc, position tie-break), capped at
+  `Waitlist:LeaderboardSize` (default 10), excluding zero-referral entries; no PII (opaque codes
+  only). Spec 004.
 - `GET /health` → `200`.
 
 ## Status
@@ -39,4 +42,5 @@ MVP backend shipped per spec 002 with unit + integration tests, plus a full vert
 persistence via EF Core (`WaitlistDbContext` + `SqlWaitlistStore`, selected when
 `ConnectionStrings:Default` is set; schema in `db/migrations/0001_init.sql`, verified on CI against
 Sqlite), the Angular customer-facing UI (`frontend/`), and the hardening slice — opaque referral
-codes and owner-authenticated stats. The public status endpoint still exposes no PII.
+codes and owner-authenticated stats — and the owner referral leaderboard on `GET /waitlist/stats`
+(spec 004). The public status endpoint still exposes no PII.
