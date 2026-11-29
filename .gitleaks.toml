@@ -7,7 +7,8 @@ useDefault = true
 [allowlist]
 description = "Known non-secret test values in CI config"
 regexes = [
-  '''Your_strong_Passw0rd!''' # ephemeral SQL Server password used only in CI service containers
+  '''Your_strong_Passw0rd!''', # ephemeral SQL Server password used only in CI service containers
+  '''test-owner-key-123'''     # fixed test fixture for the Waitlist stats owner-auth tests (not a real key)
 ]
 paths = [
   '''templates/product-template/.github/workflows/ci\.yml''',

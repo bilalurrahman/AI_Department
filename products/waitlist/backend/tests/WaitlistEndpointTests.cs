@@ -10,13 +10,23 @@ namespace Waitlist.Tests;
 
 public class WaitlistEndpointTests
 {
+    private const string OwnerKey = "test-owner-key-123";
+
     private static WebApplicationFactory<Program> Factory(bool enabled) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.ConfigureAppConfiguration((_, cfg) =>
                 cfg.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["FeatureFlags:Waitlist"] = enabled ? "true" : "false",
+                    ["Waitlist:StatsApiKey"] = OwnerKey,
                 })));
+
+    private static Task<HttpResponseMessage> GetStatsAsync(HttpClient client)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, "/waitlist/stats");
+        req.Headers.Add("X-Api-Key", OwnerKey);
+        return client.SendAsync(req);
+    }
 
     private static async Task<JsonElement> JoinAsync(HttpClient client, string email, string? referral = null)
     {
@@ -53,7 +63,7 @@ public class WaitlistEndpointTests
         Assert.Equal(first.GetProperty("position").GetInt32(), again.GetProperty("position").GetInt32());
         Assert.Equal(first.GetProperty("referralCode").GetString(), again.GetProperty("referralCode").GetString());
 
-        var stats = await client.GetAsync("/waitlist/stats");
+        var stats = await GetStatsAsync(client);
         using var doc = JsonDocument.Parse(await stats.Content.ReadAsStringAsync());
         Assert.Equal(1, doc.RootElement.GetProperty("total").GetInt32());
     }
@@ -65,7 +75,7 @@ public class WaitlistEndpointTests
         var res = await client.PostAsJsonAsync("/waitlist", new { email = "not-an-email" });
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
 
-        var stats = await client.GetAsync("/waitlist/stats");
+        var stats = await GetStatsAsync(client);
         using var doc = JsonDocument.Parse(await stats.Content.ReadAsStringAsync());
         Assert.Equal(0, doc.RootElement.GetProperty("total").GetInt32());
     }
@@ -115,5 +125,48 @@ public class WaitlistEndpointTests
             (await client.PostAsJsonAsync("/waitlist", new { email = "a@example.com" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/waitlist/w-1")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/waitlist/stats")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Stats_requires_the_owner_key()
+    {
+        using var client = Factory(true).CreateClient();
+
+        // No credential.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/waitlist/stats")).StatusCode);
+
+        // Wrong credential.
+        var wrong = new HttpRequestMessage(HttpMethod.Get, "/waitlist/stats");
+        wrong.Headers.Add("X-Api-Key", "not-the-key");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(wrong)).StatusCode);
+
+        // Correct credential.
+        Assert.Equal(HttpStatusCode.OK, (await GetStatsAsync(client)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Stats_accepts_the_bearer_scheme()
+    {
+        using var client = Factory(true).CreateClient();
+        var req = new HttpRequestMessage(HttpMethod.Get, "/waitlist/stats");
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", OwnerKey);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(req)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Stats_is_hidden_when_no_key_is_configured()
+    {
+        // Flag on but no StatsApiKey set -> fail closed -> 404, even with a credential.
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.ConfigureAppConfiguration((_, cfg) =>
+                cfg.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["FeatureFlags:Waitlist"] = "true",
+                    ["Waitlist:StatsApiKey"] = "", // explicit: not configured
+                })));
+        using var client = factory.CreateClient();
+        var req = new HttpRequestMessage(HttpMethod.Get, "/waitlist/stats");
+        req.Headers.Add("X-Api-Key", "anything");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(req)).StatusCode);
     }
 }

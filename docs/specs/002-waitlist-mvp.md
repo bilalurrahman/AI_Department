@@ -36,7 +36,9 @@ referral code; duplicate joins never inflate the count.
    returns **no email or other PII** (codes are not secret in the MVP).
 4. A join that includes a valid `ref` increments that referrer's `referrals` by one (self-referral
    and unknown codes are ignored; a duplicate join grants no new referral credit).
-5. `GET /waitlist/stats` returns `{ total }`.
+5. `GET /waitlist/stats` returns `{ total }` for the owner. It requires an owner key
+   (`Authorization: Bearer <key>` or `X-Api-Key: <key>`); unauthenticated in the first MVP cut,
+   owner-auth added in the hardening slice.
 6. The whole feature sits behind the `Waitlist` feature flag; with the flag off every endpoint
    returns `404` (feature invisible).
 
@@ -65,11 +67,14 @@ Angular frontend is a later slice; this spec is the backend vertical.
 
 ## Risks and open questions
 
-- **Enumerable referral codes** (position-derived) are guessable. Mitigated by returning no PII from
-  the public status endpoint; opaque codes are a later hardening slice.
-- `GET /waitlist/stats` is unauthenticated in the MVP — a bare count, low sensitivity. Owner-auth is
-  a later slice when identity exists.
-- In-memory store resets on restart — acceptable for the MVP; persistence is the next slice.
+- ~~**Enumerable referral codes** (position-derived) are guessable.~~ **Resolved (hardening slice,
+  #16):** codes are now opaque, 80-bit random Base32 (`ReferralCode.NewOpaque`), not derived from
+  position, so they are not enumerable.
+- ~~`GET /waitlist/stats` is unauthenticated in the MVP.~~ **Resolved (hardening slice, #16):** stats
+  now requires an owner key (`Authorization: Bearer` / `X-Api-Key`, constant-time compare). Fail
+  closed — with no key configured the endpoint returns `404`; a wrong/absent key returns `401`.
+- ~~In-memory store resets on restart.~~ **Resolved (SQL slice, #13):** `SqlWaitlistStore` (EF Core)
+  persists when a connection string is configured; in-memory remains the default for dev/tests.
 
 ## Security and data
 

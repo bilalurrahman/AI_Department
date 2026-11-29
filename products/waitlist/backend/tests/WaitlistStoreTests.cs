@@ -62,9 +62,13 @@ public class WaitlistStoreTests
     }
 
     [Fact]
-    public void Referral_codes_are_distinct_per_position()
+    public void Referral_codes_are_opaque_and_distinct()
     {
-        Assert.NotEqual(ReferralCode.ForPosition(1), ReferralCode.ForPosition(2));
-        Assert.StartsWith("w-", ReferralCode.ForPosition(1));
+        var a = ReferralCode.NewOpaque();
+        var b = ReferralCode.NewOpaque();
+        Assert.NotEqual(a, b);
+        Assert.StartsWith("w-", a);
+        Assert.Equal(18, a.Length);               // "w-" + 16 Base32 chars
+        Assert.Matches("^w-[a-z2-7]{16}$", a);    // random, not position-derived
     }
 }

@@ -19,6 +19,7 @@ namespace Waitlist.Tests;
 /// </summary>
 public class SqlEndpointTests : IDisposable
 {
+    private const string OwnerKey = "test-owner-key-123";
     private readonly SqliteConnection _conn;
 
     public SqlEndpointTests()
@@ -38,6 +39,7 @@ public class SqlEndpointTests : IDisposable
             b.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["FeatureFlags:Waitlist"] = "true",
+                ["Waitlist:StatsApiKey"] = OwnerKey,
                 ["ConnectionStrings:Default"] = "Server=sql-selected-but-overridden;Database=x;",
             }));
             b.ConfigureServices(services =>
@@ -81,7 +83,9 @@ public class SqlEndpointTests : IDisposable
         await JoinAsync(client, "A@example.com"); // idempotent rejoin (different case)
         await JoinAsync(client, "b@example.com", referral: codeA);
 
-        var stats = await client.GetAsync("/waitlist/stats");
+        var statsReq = new HttpRequestMessage(HttpMethod.Get, "/waitlist/stats");
+        statsReq.Headers.Add("X-Api-Key", OwnerKey);
+        var stats = await client.SendAsync(statsReq);
         using var statsDoc = JsonDocument.Parse(await stats.Content.ReadAsStringAsync());
         Assert.Equal(2, statsDoc.RootElement.GetProperty("total").GetInt32()); // a + b, not 3
 
