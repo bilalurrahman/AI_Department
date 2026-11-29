@@ -1,0 +1,53 @@
+<main class="wrap">
+  <h1>Join the waitlist</h1>
+  <p class="sub">Get your spot and a referral code. Share it to move up the conversation.</p>
+
+  <!-- Join -->
+  <section class="card">
+    <form (ngSubmit)="join()" #joinForm="ngForm">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" [(ngModel)]="email" placeholder="you@example.com"
+             autocomplete="email" required />
+
+      <label for="referral">Referral code <span class="muted">(optional)</span></label>
+      <input id="referral" name="referral" type="text" [(ngModel)]="referral" placeholder="w-123" />
+
+      <button type="submit" [disabled]="joining">{{ joining ? 'Joining…' : 'Join waitlist' }}</button>
+    </form>
+
+    @if (joinError) {
+      <p class="error" role="alert">{{ joinError }}</p>
+    }
+
+    @if (result) {
+      <div class="result" role="status">
+        <p>You're <strong>#{{ result.position }}</strong> in line.</p>
+        <p>Your referral code: <code>{{ result.referralCode }}</code></p>
+        <p>Referrals so far: <strong>{{ result.referrals }}</strong></p>
+        @if (shareLink) {
+          <p class="share">Share your link: <code>{{ shareLink }}</code></p>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Status lookup -->
+  <section class="card">
+    <h2>Check your status</h2>
+    <form (ngSubmit)="lookup()">
+      <label for="code">Referral code</label>
+      <input id="code" name="code" type="text" [(ngModel)]="lookupCode" placeholder="w-123" />
+      <button type="submit" [disabled]="looking">{{ looking ? 'Checking…' : 'Check status' }}</button>
+    </form>
+
+    @if (lookupError) {
+      <p class="error" role="alert">{{ lookupError }}</p>
+    }
+
+    @if (status) {
+      <div class="result" role="status">
+        <p>Position <strong>#{{ status.position }}</strong> · referrals <strong>{{ status.referrals }}</strong></p>
+      </div>
+    }
+  </section>
+</main>
