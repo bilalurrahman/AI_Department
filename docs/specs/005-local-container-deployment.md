@@ -1,9 +1,15 @@
 # Spec 005: Local container deployment (Docker Compose + Kubernetes)
 
-Status: Draft
+Status: Approved
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
 
-> **Draft — needs owner approval before build.** Intake: issue
+> **Approved by the owner on 2026-11-29.** **PR A (Docker Compose) is shipped:** both Dockerfiles,
+> the nginx single-origin proxy ([ADR 0005](../adr/0005-single-origin-container-proxy.md)), the
+> compose stack with SQL Server + automatic migrations, `.env.example`, and the CI image-build job.
+> **PR B (Kubernetes manifests) is still to do**, which is why this spec is Approved rather than
+> Shipped. Owner's open question for PR B: which local Kubernetes flavour to target.
+>
+> Intake: issue
 > [#21](https://github.com/bilalurrahman/AI_Department/issues/21) "Local Docker/k8s deployment".
 > Closes the Phase 0/1 exit criterion *"a change goes PR → deployed with no manual steps"* **without
 > Azure, a subscription, or any cloud spend** — the owner already runs Docker, SQL Server, and
@@ -141,6 +147,14 @@ environment stays **owner-gated** and is a later spec.
   universal fallback.
 - **Not a production deployment.** This proves the pipeline locally; it does **not** replace the
   owner-gated cloud environment, and the manifests are explicitly labelled local-only.
+- **Known false positive in the department's own `scan-secrets` hook.** Its `Server=.*Password=`
+  pattern matches the compose file's `ConnectionStrings__Default`, even though the value is a
+  `${MSSQL_SA_PASSWORD}` variable reference and provably not a secret. Verified: the hook exits 2 on
+  `docker-compose.yml`. This blocks an *agent* from editing that file (it does not affect CI, commits,
+  or humans). The hook was deliberately **not** weakened in this slice — narrowing it to ignore
+  `${VAR}` placeholders while still catching literal passwords is a **precision improvement to a
+  safety control and therefore owner-gated**, and a separate concern from this spec. Tracked as a
+  follow-up.
 - **Open (owner):** which local Kubernetes flavour to target first for the documented path?
 
 ## Security and data

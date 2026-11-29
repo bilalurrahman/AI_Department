@@ -15,7 +15,8 @@ department; the first built from an approved spec (`docs/specs/002-waitlist-mvp.
 - Build: `dotnet build` (backend), `npm run build` (frontend)
 - Test: `dotnet test`, `npm test`
 - Lint: `dotnet format --verify-no-changes`, `npm run lint`
-- Run locally: see README
+- Run locally: see README (`dotnet run` for the in-memory store, or `docker compose up --build` from
+  `products/waitlist` for the full stack with real SQL Server)
 
 ## Architecture
 
