@@ -1,9 +1,9 @@
 # Spec 003: Waitlist join confirmation email
 
-Status: Draft
+Status: Approved
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
 
-> Draft for owner approval. Builds on the shipped Waitlist vertical (specs 002, PRs #12–#16).
+> Approved by the owner on 2026-11-29. Builds on the shipped Waitlist vertical (spec 002, PRs #12–#16).
 > **GATE:** actually sending mail needs an email provider + an API secret, which is owner-gated
 > infra. The behaviour and composition in this spec are fully buildable and testable now behind an
 > `IEmailSender` abstraction (a logging/no-op sender is the default); the real provider is wired in a
