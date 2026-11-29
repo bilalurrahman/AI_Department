@@ -1,0 +1,13 @@
+{
+  "_comment": "Dev-only. Keeps the browser on one origin so the app's relative URLs work the same in ng serve as they will behind the container proxy (ADR 0005). Start the backend with ASPNETCORE_URLS=http://localhost:5080 and FeatureFlags__Songs=true.",
+  "/songs": {
+    "target": "http://localhost:5080",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/favourites": {
+    "target": "http://localhost:5080",
+    "secure": false,
+    "changeOrigin": true
+  }
+}
