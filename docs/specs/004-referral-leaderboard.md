@@ -1,11 +1,14 @@
 # Spec 004: Waitlist referral leaderboard
 
-Status: Draft
+Status: Shipped
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
 
-> **Draft — needs owner approval before build.** Builds on the shipped Waitlist vertical
-> (spec 002, PRs #12–#16) and the owner-auth stats endpoint. Fully buildable now: no cloud, no new
-> secret, no schema change. Reuses the existing `Waitlist:StatsApiKey` owner key.
+> **Approved by the owner on 2026-11-29; shipped.** Builds on the shipped Waitlist vertical
+> (spec 002, PRs #12–#16) and the owner-auth stats endpoint. No cloud, no new secret, no schema
+> change — reuses the existing `Waitlist:StatsApiKey` owner key. `GET /waitlist/stats` now returns
+> `topReferrers` alongside `total`; the store gained `IWaitlistStore.TopReferrers(limit)` on both
+> implementations ([ADR 0004](../adr/0004-waitlist-top-referrers-store-method.md)), covered by store
+> unit tests (in-memory + Sqlite) and endpoint integration tests.
 
 ## Problem
 

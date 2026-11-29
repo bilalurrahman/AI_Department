@@ -104,5 +104,18 @@ public sealed class SqlWaitlistStore : IWaitlistStore
 
     public int Count() => _db.Entries.Count();
 
+    public IReadOnlyList<WaitlistEntry> TopReferrers(int limit)
+    {
+        if (limit <= 0) return Array.Empty<WaitlistEntry>();
+        // Ordering + limit are pushed to the database (ORDER BY ... LIMIT); only the top rows load.
+        return _db.Entries
+            .Where(x => x.Referrals >= 1)
+            .OrderByDescending(x => x.Referrals)
+            .ThenBy(x => x.Position)
+            .Take(limit)
+            .Select(x => new WaitlistEntry(x.Email, x.Position, x.Code, x.Referrals))
+            .ToList();
+    }
+
     private static WaitlistEntry Snapshot(WaitlistRow r) => new(r.Email, r.Position, r.Code, r.Referrals);
 }

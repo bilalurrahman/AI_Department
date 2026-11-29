@@ -40,6 +40,14 @@ app.MapGet("/health", () => Results.Content("{\"status\":\"ok\"}", "application/
 static IResult Json(object value, int status) =>
     Results.Content(JsonSerializer.Serialize(value), "application/json", statusCode: status);
 
+// How many entries the owner leaderboard returns. Configurable; a missing, non-numeric, or
+// non-positive value falls back to the default (spec 004).
+static int LeaderboardSize(IConfiguration config)
+{
+    const int defaultSize = 10;
+    return int.TryParse(config["Waitlist:LeaderboardSize"], out var n) && n > 0 ? n : defaultSize;
+}
+
 // Join the waitlist — behind the Waitlist flag (off => feature invisible => 404). Idempotent per email.
 app.MapPost("/waitlist", async (HttpContext ctx, IFeatureFlags flags, IWaitlistStore store,
     IEmailSender email, IConfiguration config, ILoggerFactory loggerFactory) =>
@@ -102,7 +110,12 @@ app.MapGet("/waitlist/stats", (HttpContext ctx, IFeatureFlags flags, IWaitlistSt
     if (!OwnerAuth.IsAuthorized(OwnerAuth.ExtractKey(ctx.Request.Headers), configuredKey))
         return Results.Unauthorized();
 
-    return Json(new { total = store.Count() }, StatusCodes.Status200OK);
+    // Leaderboard projection drops the email by construction — opaque codes + counts only, no PII.
+    var topReferrers = store.TopReferrers(LeaderboardSize(config))
+        .Select(e => new { code = e.ReferralCode, referrals = e.Referrals, position = e.Position })
+        .ToList();
+
+    return Json(new { total = store.Count(), topReferrers }, StatusCodes.Status200OK);
 });
 
 app.Run();

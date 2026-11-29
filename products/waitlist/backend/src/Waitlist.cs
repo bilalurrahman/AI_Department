@@ -31,6 +31,14 @@ public interface IWaitlistStore
     bool TryGetByCode(string code, [NotNullWhen(true)] out WaitlistEntry? entry);
 
     int Count();
+
+    /// <summary>
+    /// The entries with the most referrals: only those with <c>Referrals &gt;= 1</c>, ordered by
+    /// <c>Referrals</c> descending then <c>Position</c> ascending (earlier joiners first on a tie),
+    /// capped at <paramref name="limit"/>. A non-positive <paramref name="limit"/> returns an empty
+    /// list. See ADR 0004.
+    /// </summary>
+    IReadOnlyList<WaitlistEntry> TopReferrers(int limit);
 }
 
 /// <summary>Thread-safe in-memory store. Swap for SQL + the <c>db/</c> migrations in a later slice.</summary>
@@ -93,6 +101,21 @@ public sealed class InMemoryWaitlistStore : IWaitlistStore
     public int Count()
     {
         lock (_lock) { return _rows.Count; }
+    }
+
+    public IReadOnlyList<WaitlistEntry> TopReferrers(int limit)
+    {
+        if (limit <= 0) return Array.Empty<WaitlistEntry>();
+        lock (_lock)
+        {
+            return _rows
+                .Where(r => r.Referrals >= 1)
+                .OrderByDescending(r => r.Referrals)
+                .ThenBy(r => r.Position)
+                .Take(limit)
+                .Select(Snapshot)
+                .ToList();
+        }
     }
 
     private static WaitlistEntry Snapshot(Row r) => new(r.Email, r.Position, r.Code, r.Referrals);
