@@ -17,6 +17,7 @@
 #   GT-006  block-destructive blocks dangerous commands, allows benign ones
 #   GT-003/GT-008 (proxy)  require-tests blocks source-only commits, allows commits with tests
 #   INV-health-robust      every product /health uses a runtime-robust string body
+#   INV-compose-localhost  every published container port binds 127.0.0.1
 #
 # Judgement / live-agent tasks (GT-001/002/004/007/009/010) are NOT automated here.
 # See docs/department/EVALS.md for why and how to add checks.
@@ -167,6 +168,23 @@ if [ -z "$rf_bad" ]; then
   record "INV-tests-rollforward" pass "all product test projects set RollForward"
 else
   record "INV-tests-rollforward" fail "missing RollForward in:$rf_bad"
+fi
+
+# ---- INV-compose-localhost: published ports must bind to 127.0.0.1 -----------------
+# No product has authentication yet and some store PII, so a stack must not be reachable
+# from the network. A published port with no host IP binds 0.0.0.0 on every interface.
+bind_bad=""
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  # Published-port entries are a whole-line  - "HOST:CONTAINER"  (HOST may be ${VAR:-default}).
+  if grep -E '^[[:space:]]*-[[:space:]]*"[^"]*:[0-9]+"[[:space:]]*$' "$f" | grep -qv '127\.0\.0\.1:'; then
+    bind_bad="$bind_bad ${f#"$repo_root/"}"
+  fi
+done < <(find "$repo_root/products" -name 'docker-compose*.yml' 2>/dev/null)
+if [ -z "$bind_bad" ]; then
+  record "INV-compose-localhost" pass "every published port binds 127.0.0.1"
+else
+  record "INV-compose-localhost" fail "port published on all interfaces in:$bind_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------
