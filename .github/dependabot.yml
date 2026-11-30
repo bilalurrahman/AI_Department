@@ -16,6 +16,13 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    groups:
+      # The directory globs treat each project folder separately, so one dependency bump arrives
+      # once per folder — xunit showed up three times the moment this file landed. Group them into
+      # a single PR per ecosystem: the versions are pinned in lockstep across products anyway, and
+      # reviewing one PR is the point of the weekly schedule.
+      all:
+        patterns: ["*"]
     ignore:
       # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
       # update — it is a framework migration that needs its own spec. Opening it as a PR invites
@@ -32,6 +39,13 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    groups:
+      # The directory globs treat each project folder separately, so one dependency bump arrives
+      # once per folder — xunit showed up three times the moment this file landed. Group them into
+      # a single PR per ecosystem: the versions are pinned in lockstep across products anyway, and
+      # reviewing one PR is the point of the weekly schedule.
+      all:
+        patterns: ["*"]
     ignore:
       # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
       # update — it is a framework migration that needs its own spec. Opening it as a PR invites
@@ -60,6 +74,13 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    groups:
+      # The directory globs treat each project folder separately, so one dependency bump arrives
+      # once per folder — xunit showed up three times the moment this file landed. Group them into
+      # a single PR per ecosystem: the versions are pinned in lockstep across products anyway, and
+      # reviewing one PR is the point of the weekly schedule.
+      all:
+        patterns: ["*"]
     ignore:
       # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
       # update — it is a framework migration that needs its own spec. Opening it as a PR invites
