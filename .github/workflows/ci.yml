@@ -93,21 +93,26 @@ jobs:
       - name: Unit tests (headless)
         run: npm test -- --watch=false
 
-  # Container images for the Waitlist local deployment (spec 005). Build only — there is no registry
-  # yet, so nothing is pushed; this exists so a broken Dockerfile fails the PR.
+  # Container images for the local deployments (spec 005 for waitlist, spec 006 for songs). Build
+  # only — there is no registry yet, so nothing is pushed; this exists so a broken Dockerfile fails
+  # the PR. One matrix leg per product that ships a compose stack.
   images:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [waitlist, songs]
     steps:
       - uses: actions/checkout@v4
 
       - name: Build API image
-        run: docker build -t waitlist-api:ci products/waitlist/backend
+        run: docker build -t ${{ matrix.product }}-api:ci products/${{ matrix.product }}/backend
 
       - name: Build UI image
-        run: docker build -t waitlist-web:ci products/waitlist/frontend
+        run: docker build -t ${{ matrix.product }}-web:ci products/${{ matrix.product }}/frontend
 
       - name: Validate compose file
-        run: docker compose -f products/waitlist/docker-compose.yml --env-file products/waitlist/.env.example config > /dev/null
+        run: docker compose -f products/${{ matrix.product }}/docker-compose.yml --env-file products/${{ matrix.product }}/.env.example config > /dev/null
 
       # `compose config` only checks syntax — it never resolves image references, so a typo'd or
       # non-existent tag sails through (it did: mssql-tools18:latest does not exist). Verify every
@@ -115,13 +120,13 @@ jobs:
       - name: Verify referenced images exist
         run: |
           set -euo pipefail
-          images=$(docker compose -f products/waitlist/docker-compose.yml \
-            --env-file products/waitlist/.env.example config --images | sort -u)
+          images=$(docker compose -f products/${{ matrix.product }}/docker-compose.yml \
+            --env-file products/${{ matrix.product }}/.env.example config --images | sort -u)
           echo "$images"
           failed=0
           for img in $images; do
             # Skip images this compose file builds locally — they have no registry entry.
-            case "$img" in waitlist-*|waitlist_*) echo "skip (built locally): $img"; continue ;; esac
+            case "$img" in ${{ matrix.product }}-*|${{ matrix.product }}_*) echo "skip (built locally): $img"; continue ;; esac
             if docker manifest inspect "$img" > /dev/null 2>&1; then
               echo "ok:      $img"
             else

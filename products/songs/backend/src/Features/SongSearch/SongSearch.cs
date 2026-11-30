@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Songs;
+namespace Songs.Features.SongSearch;
 
 /// <summary>One track from a search provider. Provider-neutral, so swapping providers is a new class.</summary>
 public sealed record SongResult(

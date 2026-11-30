@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Songs.Features.SongSearch;
 
-namespace Songs;
+namespace Songs.Features.Favourites;
 
 /// <summary>
 /// One persisted favourite. <see cref="ProviderTrackId"/> carries a unique index — that index, not
@@ -94,15 +95,33 @@ public sealed class SqlFavouritesStore : IFavouritesStore
         return Snapshot(row);
     }
 
-    public IReadOnlyList<Favourite> All() =>
-        // Newest first, ordered in the database. The key is Id, not AddedAt: Id is a monotonic
-        // identity column, so it IS insertion order and it never ties, whereas two adds in the same
-        // tick share an AddedAt. Sqlite also cannot ORDER BY a DateTimeOffset at all, so sorting on
-        // AddedAt would work on SQL Server and throw on the provider the tests run against.
-        _db.Favourites
-            .OrderByDescending(x => x.Id)
+    /// <remarks>
+    /// Keyset paging, not OFFSET. `WHERE Id &lt; @afterId ORDER BY Id DESC` is a range seek on the
+    /// primary key, so page 40 costs what page 1 costs; OFFSET makes the database walk and discard
+    /// every skipped row. It is also stable under deletion — removing a row between page fetches
+    /// shifts an OFFSET window and makes it skip an unrelated entry, while a keyset cursor still
+    /// names exactly where to resume.
+    ///
+    /// The key is Id, not AddedAt: Id is a monotonic identity column, so it IS insertion order and
+    /// never ties, whereas two adds in the same tick share an AddedAt. Sqlite also cannot ORDER BY
+    /// a DateTimeOffset at all, so sorting on AddedAt would work on SQL Server and throw on the
+    /// provider the tests run against. That total order is what makes a cursor meaningful.
+    /// </remarks>
+    public IReadOnlyList<Favourite> Page(int limit, int? afterId = null)
+    {
+        if (limit <= 0) return Array.Empty<Favourite>();
+
+        IQueryable<FavouriteRow> q = _db.Favourites;
+        // Branch in C# rather than writing `afterId == null || x.Id < afterId`, which would push a
+        // null check into the SQL and spoil the index seek.
+        if (afterId is int a) q = q.Where(x => x.Id < a);
+
+        // Ordering and limit are both pushed to the database: at most `limit` rows ever load.
+        return q.OrderByDescending(x => x.Id)
+            .Take(limit)
             .Select(x => new Favourite(x.Id, x.ProviderTrackId, x.Title, x.Artist, x.Album, x.ArtworkUrl, x.AddedAt))
             .ToList();
+    }
 
     public bool Remove(int id)
     {

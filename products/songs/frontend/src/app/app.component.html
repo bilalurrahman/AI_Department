@@ -12,7 +12,9 @@
     <form (ngSubmit)="search()">
       <label for="term">Song or artist</label>
       <div class="row">
+        <!-- Searches as you type, debounced; the button below runs the search immediately. -->
         <input id="term" name="term" type="search" [(ngModel)]="term"
+               (ngModelChange)="onTermChange($event)"
                placeholder="bohemian rhapsody" autocomplete="off" />
         <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search' }}</button>
       </div>
@@ -78,6 +80,12 @@
           </li>
         }
       </ul>
+
+      @if (nextCursor) {
+        <button type="button" class="ghost more" (click)="loadMore()" [disabled]="loadingMore">
+          {{ loadingMore ? 'Loading…' : 'Load more' }}
+        </button>
+      }
     } @else {
       <p class="muted empty">Nothing yet — search above and add a song.</p>
     }

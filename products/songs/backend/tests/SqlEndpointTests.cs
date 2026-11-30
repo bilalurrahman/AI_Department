@@ -10,6 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
+using Songs.Features.Favourites;
+using Songs.Features.SongSearch;
+
 namespace Songs.Tests;
 
 /// <summary>

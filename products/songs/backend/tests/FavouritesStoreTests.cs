@@ -1,5 +1,8 @@
 using Xunit;
 
+using Songs.Features.Favourites;
+using Songs.Features.SongSearch;
+
 namespace Songs.Tests;
 
 public class FavouritesStoreTests
@@ -17,7 +20,7 @@ public class FavouritesStoreTests
         Assert.True(fav.Id > 0);
         Assert.Equal("1", fav.ProviderTrackId);
         Assert.Equal("Bohemian Rhapsody", fav.Title);
-        Assert.Single(store.All());
+        Assert.Single(store.Page(100));
     }
 
     [Fact]
@@ -29,7 +32,7 @@ public class FavouritesStoreTests
         var again = store.Add(Song("1"));
 
         Assert.Equal(first.Id, again.Id);
-        Assert.Single(store.All()); // no duplicate, no error
+        Assert.Single(store.Page(100)); // no duplicate, no error
     }
 
     [Fact]
@@ -41,7 +44,7 @@ public class FavouritesStoreTests
         store.Add(Song("2", "second"));
         store.Add(Song("3", "third"));
 
-        Assert.Equal(new[] { "third", "second", "first" }, store.All().Select(f => f.Title).ToArray());
+        Assert.Equal(new[] { "third", "second", "first" }, store.Page(100).Select(f => f.Title).ToArray());
     }
 
     [Fact]
@@ -51,7 +54,7 @@ public class FavouritesStoreTests
         var fav = store.Add(Song("1"));
 
         Assert.True(store.Remove(fav.Id));
-        Assert.Empty(store.All());
+        Assert.Empty(store.Page(100));
     }
 
     [Fact]
@@ -72,10 +75,10 @@ public class FavouritesStoreTests
 
         // The idempotency index must have been cleared on remove, or this would return the stale entry.
         Assert.NotEqual(first.Id, readded.Id);
-        Assert.Single(store.All());
+        Assert.Single(store.Page(100));
     }
 
     [Fact]
     public void Empty_store_returns_an_empty_list()
-        => Assert.Empty(new InMemoryFavouritesStore().All());
+        => Assert.Empty(new InMemoryFavouritesStore().Page(100));
 }

@@ -2,6 +2,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
+using Songs.Features.Favourites;
+using Songs.Features.SongSearch;
+
 namespace Songs.Tests;
 
 /// <summary>
@@ -49,7 +52,7 @@ public class SqlFavouritesStoreTests : IDisposable
         Store().Add(Song("1", "Bohemian Rhapsody"));
 
         // A different context over the same database — the request that added it is long gone.
-        var all = Store().All();
+        var all = Store().Page(100);
 
         Assert.Single(all);
         Assert.Equal("Bohemian Rhapsody", all[0].Title);
@@ -62,7 +65,7 @@ public class SqlFavouritesStoreTests : IDisposable
         var again = Store().Add(Song("1"));
 
         Assert.Equal(first.Id, again.Id);
-        Assert.Single(Store().All());
+        Assert.Single(Store().Page(100));
     }
 
     [Fact]
@@ -75,7 +78,7 @@ public class SqlFavouritesStoreTests : IDisposable
 
         Assert.Equal(first.Id, again.Id);
         Assert.Equal("Original title", again.Title);
-        Assert.Single(Store().All());
+        Assert.Single(Store().Page(100));
     }
 
     [Fact]
@@ -121,7 +124,7 @@ public class SqlFavouritesStoreTests : IDisposable
 
         // The caller gets the row that won, not an exception and not a duplicate.
         Assert.Equal("Winner", result.Title);
-        Assert.Single(Store().All());
+        Assert.Single(Store().Page(100));
     }
 
     [Fact]
@@ -131,7 +134,7 @@ public class SqlFavouritesStoreTests : IDisposable
         Store().Add(Song("2", "second"));
         Store().Add(Song("3", "third"));
 
-        Assert.Equal(new[] { "third", "second", "first" }, Store().All().Select(f => f.Title).ToArray());
+        Assert.Equal(new[] { "third", "second", "first" }, Store().Page(100).Select(f => f.Title).ToArray());
     }
 
     [Fact]
@@ -140,7 +143,7 @@ public class SqlFavouritesStoreTests : IDisposable
         var saved = Store().Add(Song("1"));
 
         Assert.True(Store().Remove(saved.Id));
-        Assert.Empty(Store().All());
+        Assert.Empty(Store().Page(100));
     }
 
     [Fact]
@@ -156,12 +159,12 @@ public class SqlFavouritesStoreTests : IDisposable
         var readded = Store().Add(Song("1"));
 
         Assert.NotEqual(first.Id, readded.Id); // a genuinely new row
-        Assert.Single(Store().All());
+        Assert.Single(Store().Page(100));
     }
 
     [Fact]
     public void Empty_database_returns_an_empty_list()
-        => Assert.Empty(Store().All());
+        => Assert.Empty(Store().Page(100));
 
     [Fact]
     public void A_missing_artwork_url_is_stored_as_null()
@@ -169,7 +172,7 @@ public class SqlFavouritesStoreTests : IDisposable
         var saved = Store().Add(new SongResult("1", "T", "A", "B", null, null));
 
         Assert.Null(saved.ArtworkUrl);
-        Assert.Null(Store().All()[0].ArtworkUrl);
+        Assert.Null(Store().Page(100)[0].ArtworkUrl);
     }
 
     [Fact]
@@ -181,6 +184,6 @@ public class SqlFavouritesStoreTests : IDisposable
 
         Assert.Equal(400, saved.Title.Length);
         Assert.Equal(400, saved.Artist.Length);
-        Assert.Single(Store().All());
+        Assert.Single(Store().Page(100));
     }
 }

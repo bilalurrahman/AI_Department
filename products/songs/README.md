@@ -4,10 +4,9 @@ Fourth product in the AI Department, built from an approved spec:
 [`docs/specs/006-favourite-songs.md`](../../docs/specs/006-favourite-songs.md). Search songs on the
 internet and keep a list of favourites.
 
-> **Slices 1, 2 and 3 shipped.** Backend core (search + favourites behind the `Songs` flag), the
-> Angular UI, and SQL persistence. Containers are the last slice. Favourites now survive a restart
-> **when a connection string is configured**; with no connection string the store is still in
-> memory, which is the default for local dev.
+> **All four slices shipped.** Backend core (search + favourites behind the `Songs` flag), the
+> Angular UI, SQL persistence, and the container stack. `docker compose up` gives you the whole
+> thing with persistence on by default.
 
 ## Stack
 
@@ -46,7 +45,12 @@ All behind the `Songs` feature flag (off → every endpoint `404`, except `/heal
   "album": "...", "artworkUrl": "...", "previewUrl": "..." }` → `201` with the stored record.
   **Idempotent per `providerTrackId`** — adding the same track twice keeps one entry and does not
   error. Missing `providerTrackId` or `title` → `400`.
-- `GET /favourites` → `200 { favourites: [...] }`, newest first.
+- `GET /favourites?pageSize=<n>&cursor=<c>` → `200 { favourites: [...], nextCursor }`, newest
+  first, **one page at a time**. `pageSize` defaults to `25` and may not exceed `100`; `cursor`
+  comes from the previous response and is **opaque — do not parse it**. `nextCursor` is `null` on
+  the last page. An out-of-range `pageSize` or a malformed `cursor` is a `400` (rejected, not
+  silently clamped). Paging is **keyset**, pushed to the database, so a later page costs what the
+  first one costs and a deletion between pages cannot make it skip a row.
 - `DELETE /favourites/{id}` → `204`, or `404` if unknown.
 - `GET /health` → `200` (not gated by the flag).
 
@@ -92,7 +96,22 @@ Last.fm) would be owner-gated and is out of scope.
   strings and accepts **absolute HTTPS URLs only** — `http`, protocol-relative and `javascript:`
   URLs are dropped. The UI slice must render titles and artists as text, never as HTML.
 
-## Use it in a browser
+## Run the whole thing (recommended)
+
+```bash
+cp .env.example .env     # then edit .env — it is gitignored, never commit it
+docker compose up --build
+```
+
+Open <http://localhost:8081>. That starts SQL Server, applies the migrations, starts the API and
+serves the UI through nginx on a single origin. **Favourites persist across `docker compose down`**
+— the database lives in a named volume. Only the UI port is published; the API and the database are
+reachable only on the compose network.
+
+Requires ~2 GB RAM for SQL Server. Local development only: no HA, no backups, no TLS, and — because
+there is no identity — **no authentication**, so do not publish it beyond localhost.
+
+## Run it from source instead
 
 Backend in one terminal, UI in another:
 
@@ -110,8 +129,12 @@ browser stays on one origin and nothing needs CORS. See
 
 ## Status
 
-Slices 1–3 shipped: `ISongSearch` with the iTunes provider, pure mapping, the four endpoints, the
-Angular UI, and SQL persistence behind the same `IFavouritesStore` contract — 55 backend tests and
-22 frontend tests, all offline (the SQL store is verified against Sqlite, so CI needs no SQL
-Server). Next and last: containers, reusing the single-origin nginx proxy from
-[ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md).
+**Spec 006 is complete.** `ISongSearch` with the iTunes provider, pure mapping, the four endpoints,
+the Angular UI, SQL persistence behind the same `IFavouritesStore` contract, and the container
+stack — 55 backend tests and 22 frontend tests, all offline (the SQL store is verified against
+Sqlite, so CI needs no SQL Server). The containers reuse the single-origin nginx proxy from
+[ADR 0005](../../docs/adr/0005-single-origin-container-proxy.md); idempotency under concurrency is
+[ADR 0006](../../docs/adr/0006-favourites-idempotency-at-the-index.md).
+
+Known limits, all deliberate and recorded in the spec: one shared favourites list (no identity),
+no audio playback, no playlists, and no result caching against the provider's rate limit.

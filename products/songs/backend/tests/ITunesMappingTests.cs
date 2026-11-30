@@ -1,5 +1,8 @@
 using Xunit;
 
+using Songs.Features.Favourites;
+using Songs.Features.SongSearch;
+
 namespace Songs.Tests;
 
 /// <summary>

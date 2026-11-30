@@ -19,13 +19,27 @@ Versions pinned in csproj/package.json.
 
 ## Architecture
 
-- `backend/src` — minimal API plus the `Songs` library: `ISongSearch` (+ `ITunesSongSearch` and the
-  pure `ITunesMapping`), `IFavouritesStore` (+ `InMemoryFavouritesStore` and `SqlFavouritesStore`),
-  and `IFeatureFlags`.
+- `backend/src` — **organised in vertical slices** (spec 007). Code lives with its feature, not
+  with its layer:
+  - `Features/SongSearch/` — `ISongSearch`, `ITunesSongSearch`, the pure `ITunesMapping`, and the
+    search endpoint. Namespace `Songs.Features.SongSearch`.
+  - `Features/Favourites/` — `IFavouritesStore` (+ in-memory and SQL stores), `SongsDbContext`,
+    and the favourites endpoints. Namespace `Songs.Features.Favourites`.
+  - `Infrastructure/` — cross-cutting only: `IFeatureFlags`, the JSON result helper. Namespace
+    `Songs.Infrastructure`.
+  - `Program.cs` — **composition root only.** It builds, registers and maps; it holds no feature
+    logic apart from `/health`.
+- **Adding a feature = adding a folder under `Features/` plus two lines in `Program.cs`**
+  (`AddXxx` for services, `MapXxx` for endpoints). Do not put feature logic in `Program.cs`, and do
+  not reach into another slice: the single deliberate cross-slice reference is `SongResult`, which
+  `IFavouritesStore.Add` takes, and it is commented as such.
 - `backend/tests` — xUnit unit tests + `WebApplicationFactory` integration tests.
 - `frontend/` — Angular 19 standalone app (search, add, remove).
 - `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates
   the schema.**
+- `docker-compose.yml` + the two Dockerfiles — the local stack (db, migrate, api, web). Only `web`
+  is published; nginx proxies the API so the browser stays on one origin. `frontend/nginx.conf` and
+  `frontend/proxy.conf.json` do the same job for containers and `ng serve` — **keep them in step**.
 - The feature ships behind the `Songs` flag. The store is SQL Server when
   `ConnectionStrings:Default` is set, in-memory otherwise.
 - Decisions live in the department repo `docs/adr`. Read relevant ADRs before changing architecture.
@@ -44,7 +58,13 @@ Versions pinned in csproj/package.json.
   read-before-insert — is what makes adding idempotent under concurrency. See
   [ADR 0006](../../docs/adr/0006-favourites-idempotency-at-the-index.md).
 - **Order favourites by `Id`, not `AddedAt`.** `Id` is insertion order and never ties, and SQLite
-  (which the tests run on) cannot `ORDER BY` a `DateTimeOffset` at all.
+  (which the tests run on) cannot `ORDER BY` a `DateTimeOffset` at all. Keyset paging depends on
+  that total order, so it is load-bearing twice over.
+- **Never add a "fetch everything" store method.** `IFavouritesStore.Page(limit, afterId)` forces
+  every caller to state a limit, which is what stops a future code path loading the whole table.
+  Paging is keyset (`WHERE Id < @afterId ORDER BY Id DESC`), never `OFFSET`.
+- **The page cursor is untrusted client input.** Decode defensively and answer `400`; it is opaque
+  by contract but is not a security boundary.
 
 ## Coding standards
 

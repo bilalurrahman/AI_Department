@@ -27,8 +27,13 @@ interface SearchResponse {
   results: SongResult[];
 }
 
-interface FavouritesResponse {
+/** Favourites fetched per request. The API caps this at 100. */
+export const PAGE_SIZE = 25;
+
+export interface FavouritesPage {
   favourites: Favourite[];
+  /** Pass back to fetch the next page; null means this was the last one. */
+  nextCursor: string | null;
 }
 
 /**
@@ -45,8 +50,16 @@ export class SongsService {
     return this.http.get<SearchResponse>('/songs/search', { params: { q: term } });
   }
 
-  favourites(): Observable<FavouritesResponse> {
-    return this.http.get<FavouritesResponse>('/favourites');
+  /**
+   * One page of favourites, newest first. Omit the cursor for the first page; pass the previous
+   * response's `nextCursor` for the next one. The cursor is opaque — do not parse it.
+   */
+  favourites(cursor?: string | null): Observable<FavouritesPage> {
+    const params: Record<string, string> = { pageSize: String(PAGE_SIZE) };
+    if (cursor) {
+      params['cursor'] = cursor;
+    }
+    return this.http.get<FavouritesPage>('/favourites', { params });
   }
 
   /** Adding the same track twice is idempotent server-side, so the UI need not pre-check. */

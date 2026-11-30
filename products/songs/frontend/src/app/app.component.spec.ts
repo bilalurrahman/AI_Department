@@ -36,11 +36,16 @@ describe('AppComponent', () => {
 
   afterEach(() => httpMock.verify());
 
+  /** Matches the paged favourites request regardless of its query parameters. */
+  function favouritesRequest() {
+    return httpMock.expectOne((r) => r.method === 'GET' && r.url === '/favourites');
+  }
+
   /** Creates the component and answers the favourites load it kicks off in ngOnInit. */
-  function start(initial: Favourite[] = []): ComponentFixture<AppComponent> {
+  function start(initial: Favourite[] = [], nextCursor: string | null = null): ComponentFixture<AppComponent> {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    httpMock.expectOne('/favourites').flush({ favourites: initial });
+    favouritesRequest().flush({ favourites: initial, nextCursor });
     fixture.detectChanges();
     return fixture;
   }
@@ -108,7 +113,7 @@ describe('AppComponent', () => {
   it('says the feature is off when the server returns 404', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    httpMock.expectOne('/favourites').flush(null, { status: 404, statusText: 'Not Found' });
+    favouritesRequest().flush(null, { status: 404, statusText: 'Not Found' });
 
     expect(fixture.componentInstance.favouritesError).toContain('turned off');
   });
@@ -207,6 +212,83 @@ describe('AppComponent', () => {
 
     expect(c.favourites.length).toBe(1);
     expect(c.favouritesError).toContain('Could not remove');
+  });
+
+  // --- paging ---------------------------------------------------------------------------------
+
+  it('asks for a page size on the first load', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const req = favouritesRequest();
+    expect(req.request.params.get('pageSize')).toBe('25');
+    expect(req.request.params.has('cursor')).toBeFalse(); // first page carries no cursor
+    req.flush({ favourites: [], nextCursor: null });
+  });
+
+  it('offers Load more only while the server says there is more', () => {
+    const withMore = start([fav(2, 't2', 'Second')], 'CURSOR-1');
+    expect((withMore.nativeElement as HTMLElement).textContent).toContain('Load more');
+
+    const el = start([fav(2, 't2', 'Second')], null).nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Load more');
+  });
+
+  it('appends the next page and sends the cursor back', () => {
+    const fixture = start([fav(3, 't3', 'third')], 'CURSOR-1');
+    const c = fixture.componentInstance;
+
+    c.loadMore();
+    const req = favouritesRequest();
+    expect(req.request.params.get('cursor')).toBe('CURSOR-1');
+    req.flush({ favourites: [fav(2, 't2', 'second'), fav(1, 't1', 'first')], nextCursor: null });
+    fixture.detectChanges();
+
+    // Appended, not replaced, and still newest first.
+    expect(c.favourites.map((f) => f.id)).toEqual([3, 2, 1]);
+    expect(c.nextCursor).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Load more');
+  });
+
+  it('does not request another page when there is none', () => {
+    const c = start([fav(1, 't1', 'only')], null).componentInstance;
+
+    c.loadMore();
+
+    httpMock.expectNone((r) => r.method === 'GET' && r.url === '/favourites');
+  });
+
+  it('ignores a second Load more while one is in flight', () => {
+    const c = start([fav(3, 't3', 'third')], 'CURSOR-1').componentInstance;
+
+    c.loadMore();
+    c.loadMore(); // must not fire a second request
+
+    favouritesRequest().flush({ favourites: [fav(2, 't2', 'second')], nextCursor: null });
+    expect(c.loadingMore).toBeFalse();
+    expect(c.favourites.length).toBe(2);
+  });
+
+  it('does not show a row twice if it arrives on two pages', () => {
+    // Possible if something is added while the user is paging; the list is keyed by id, and a
+    // repeated row would read as a duplicate favourite.
+    const c = start([fav(3, 't3', 'third')], 'CURSOR-1').componentInstance;
+
+    c.loadMore();
+    favouritesRequest().flush({ favourites: [fav(3, 't3', 'third'), fav(2, 't2', 'second')], nextCursor: null });
+
+    expect(c.favourites.map((f) => f.id)).toEqual([3, 2]);
+  });
+
+  it('keeps the loaded pages when fetching another one fails', () => {
+    const c = start([fav(3, 't3', 'third')], 'CURSOR-1').componentInstance;
+
+    c.loadMore();
+    favouritesRequest().flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(c.favourites.length).toBe(1); // what was already shown stays
+    expect(c.favouritesError).toContain('Could not load');
+    expect(c.loadingMore).toBeFalse();
   });
 
   // --- untrusted provider content -------------------------------------------------------------
