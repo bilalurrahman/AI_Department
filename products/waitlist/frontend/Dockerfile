@@ -4,7 +4,7 @@
 # nginx serves the SPA *and* reverse-proxies /waitlist + /health to the API, so the browser stays on
 # one origin and the app's relative URLs work with no CORS config. See ADR 0005.
 
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /src
 
 # Install from the lockfile first so the layer caches until dependencies change.
