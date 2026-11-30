@@ -64,9 +64,11 @@ Definition of Done.
   met by a local target and is reworded rather than ticked.
 - **It is not a production-like environment.** One host, no TLS, no identity, no scale, no
   failover, one shared database. A change that works here can still fail in Azure.
-- **It does not test the stack automatically.** As of this ADR, no CI job starts a compose stack, so
-  "deployed and verified" is a human step. A smoke-test job that starts the stack and drives one
-  request through nginx would make it a gate; that is tracked, not done.
+- **It did not test the stack automatically.** When this ADR was written no CI job started a
+  compose stack, so "deployed and verified" was a human step. **Resolved:** the `smoke` job in
+  `ci.yml` now starts each product's stack, waits for `/health`, and drives a request through nginx
+  to the API and the database on every PR. "Deployed and verified" is a gate rather than a claim.
+  What it still does not prove is anything beyond those few requests.
 
 ## Consequences
 
@@ -74,10 +76,11 @@ Definition of Done.
   criterion 1 gets a real path to `[x]`.
 - The owner carries a manual step per release. Acceptable at one owner and four products; it is the
   first thing to automate when Azure lands.
-- "Verified" is a human claim unless a smoke test exists. That is weaker than CI, and the
-  gatekeeper review of 2026-11-30 showed exactly how weak: the container slice shipped with
-  self-verification as its only record, and a published port bound to every interface for days
-  while three comments in its own files said localhost-only.
+- "Verified" was a human claim until the `smoke` job existed, and the gatekeeper review of
+  2026-11-30 showed how weak that is: the container slice shipped with self-verification as its
+  only record, and a published port bound to every interface for days while three comments in its
+  own files said localhost-only. The smoke job closes the first gap;
+  `INV-compose-localhost` closes the second.
 - **Revisit when:** an Azure subscription exists (then staging moves there and this ADR is
   superseded), a second person needs to deploy, or a product gains authentication and the
   localhost-only constraint can be relaxed.
