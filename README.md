@@ -36,8 +36,9 @@ monitored software with minimal human effort.
 
 ## Engineering conventions
 
-Standing rules for every product, project and feature — the full text is in
-[`CLAUDE.md`](CLAUDE.md) → *Engineering conventions*.
+Standing rules for every product, project and feature — summary in [`CLAUDE.md`](CLAUDE.md) →
+*Engineering conventions*, full backend rules in
+[`templates/product-template/backend/CLAUDE.md`](templates/product-template/backend/CLAUDE.md).
 
 | Convention | Applies to | What it means |
 |---|---|---|

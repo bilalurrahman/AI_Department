@@ -17,7 +17,9 @@
 
 ## Architecture
 
-- Layers/folders and naming conventions: <fill in>
+- **Backend: vertical slices + CQRS + MediatR.** The rules are in
+  [`backend/CLAUDE.md`](backend/CLAUDE.md) — read it before writing backend code.
+- Frontend folders and naming conventions: <fill in>
 - Decisions live in the department repo `docs/adr`. Read relevant ADRs before changing architecture.
 
 ## Coding standards

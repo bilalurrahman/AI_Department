@@ -84,6 +84,10 @@ Two things it does **not** override:
 
 ### Backend architecture
 
+**The full rules are in [`templates/product-template/backend/CLAUDE.md`](templates/product-template/backend/CLAUDE.md)** —
+directory-scoped, so they load for any agent working under a `backend/`, and a new product inherits
+them with the template. Read that file before writing backend code. In summary:
+
 - **Vertical slices.** Code lives with its feature, not its layer: `Features/<Feature>/` for feature
   code, `Infrastructure/` for cross-cutting concerns only, and `Program.cs` as a composition root
   that holds no feature logic. Adding a feature = adding a folder plus one `AddXxx` and one `MapXxx`.
