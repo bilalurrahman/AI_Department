@@ -81,7 +81,7 @@ against. `AddedAt` is stored for display, not for sorting.
   row instead of rethrowing fails the second. A third test asserts the database itself rejects a
   duplicate, so the guarantee is also verified where it lives.
 
-  **History.** Until the follow-up PR that added these tests, this bullet claimed the interleaved test existed when it did not. The
+  **History.** Until PR #40 this bullet claimed the interleaved test existed when it did not. The
   original test committed the competing row *before* calling `Add`, so the store's own read found
   it and returned early; the `catch` block was never entered by any test, and the whole suite
   passed with the recovery path replaced by a `throw`. The code was correct throughout — only its
