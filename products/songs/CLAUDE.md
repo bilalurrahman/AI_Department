@@ -69,6 +69,10 @@ Versions pinned in csproj/package.json.
   Paging is keyset (`WHERE Id < @afterId ORDER BY Id DESC`), never `OFFSET`.
 - **The page cursor is untrusted client input.** Decode defensively and answer `400`; it is opaque
   by contract but is not a security boundary.
+- **A test for a recovery path must reach it.** A competing write issued before `Add` is found by
+  the store's own read and takes the "already there" branch, so it proves nothing about the
+  `DbUpdateException` recovery. Use the `Interleave` interceptor, and confirm a new test for any
+  error path by breaking that path and watching it fail.
 
 ## Coding standards
 
