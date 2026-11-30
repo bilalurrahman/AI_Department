@@ -78,6 +78,12 @@
           </li>
         }
       </ul>
+
+      @if (nextCursor) {
+        <button type="button" class="ghost more" (click)="loadMore()" [disabled]="loadingMore">
+          {{ loadingMore ? 'Loading…' : 'Load more' }}
+        </button>
+      }
     } @else {
       <p class="muted empty">Nothing yet — search above and add a song.</p>
     }

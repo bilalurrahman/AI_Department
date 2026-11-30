@@ -58,7 +58,13 @@ Versions pinned in csproj/package.json.
   read-before-insert — is what makes adding idempotent under concurrency. See
   [ADR 0006](../../docs/adr/0006-favourites-idempotency-at-the-index.md).
 - **Order favourites by `Id`, not `AddedAt`.** `Id` is insertion order and never ties, and SQLite
-  (which the tests run on) cannot `ORDER BY` a `DateTimeOffset` at all.
+  (which the tests run on) cannot `ORDER BY` a `DateTimeOffset` at all. Keyset paging depends on
+  that total order, so it is load-bearing twice over.
+- **Never add a "fetch everything" store method.** `IFavouritesStore.Page(limit, afterId)` forces
+  every caller to state a limit, which is what stops a future code path loading the whole table.
+  Paging is keyset (`WHERE Id < @afterId ORDER BY Id DESC`), never `OFFSET`.
+- **The page cursor is untrusted client input.** Decode defensively and answer `400`; it is opaque
+  by contract but is not a security boundary.
 
 ## Coding standards
 

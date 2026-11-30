@@ -31,8 +31,16 @@ public interface IFavouritesStore
     /// </summary>
     Favourite Add(SongResult song);
 
-    /// <summary>All favourites, newest first.</summary>
-    IReadOnlyList<Favourite> All();
+    /// <summary>
+    /// Up to <paramref name="limit"/> favourites, newest first. When <paramref name="afterId"/> is
+    /// given, only entries older than it are returned — keyset paging on the monotonic
+    /// <see cref="Favourite.Id"/> (spec 007).
+    /// </summary>
+    /// <remarks>
+    /// There is deliberately no "give me everything" method. The caller must state a limit, so no
+    /// future code path can load the whole table by accident, however large it grows.
+    /// </remarks>
+    IReadOnlyList<Favourite> Page(int limit, int? afterId = null);
 
     /// <summary>Remove by id. False when the id is unknown.</summary>
     bool Remove(int id);
@@ -68,15 +76,16 @@ public sealed class InMemoryFavouritesStore : IFavouritesStore
         }
     }
 
-    public IReadOnlyList<Favourite> All()
+    public IReadOnlyList<Favourite> Page(int limit, int? afterId = null)
     {
+        if (limit <= 0) return Array.Empty<Favourite>();
         lock (_lock)
         {
-            // Newest first. Ids are monotonic, so they break ties when two adds share a timestamp.
-            return _rows
-                .OrderByDescending(f => f.AddedAt)
-                .ThenByDescending(f => f.Id)
-                .ToList();
+            // Newest first by Id: it is insertion order and never ties, unlike AddedAt. The SQL
+            // store orders the same way, which is what lets a cursor mean the same thing in both.
+            IEnumerable<Favourite> q = _rows.OrderByDescending(f => f.Id);
+            if (afterId is int a) q = q.Where(f => f.Id < a);
+            return q.Take(limit).ToList();
         }
     }
 
