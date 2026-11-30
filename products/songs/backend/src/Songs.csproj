@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.0" />
     <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
     <!-- SQL persistence slice. SqlServer in prod; tests use the Sqlite provider (a real
          relational DB) so the store's behaviour is verified on CI without a SQL Server. -->
