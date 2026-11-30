@@ -75,25 +75,21 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Knowledge layer v1 (repo files + code search; vector store only on eval evidence) — `knowledge-layer.md` — 2026-11-28
 - [x] Golden tasks v1 (10) — `docs/department/golden-tasks.md` — 2026-11-28
 
-### Exit criteria (not met — need a real product + live infra)
+### Exit criteria — **all three met 2026-11-30**
 
 - [x] One real feature/product shipped through every step — Waitlist built from approved spec 002, behind the `Waitlist` flag. Now a full vertical: backend MVP (#12), SQL Server persistence via EF Core verified on CI against Sqlite (#13), the Angular customer-facing UI with its own CI job (#14), a hardening slice — opaque (non-enumerable) referral codes + owner-authenticated stats (#16), and a second approved feature — join confirmation email behind the `WaitlistEmails` flag from spec 003 (#17 spec, #18 build; logging sender shipped, real provider owner-gated), and a third approved feature — the owner referral leaderboard on `GET /waitlist/stats` from spec 004 (#19 spec, #20 build; `IWaitlistStore.TopReferrers` on both stores, ADR 0004, PII-free) — `products/waitlist/` — 2026-11-29. 75 backend tests + 10 frontend tests green in CI. *Built + merged to main through CI.* **Met 2026-11-30, with one PR still open.** Waitlist clears all ten DoD lines. The line-by-line audit, the deploy verification and the release notes are in [docs/releases/waitlist-2026-11-30.md](../releases/waitlist-2026-11-30.md); the runbook and the rollback plan in [docs/runbooks/waitlist.md](../runbooks/waitlist.md); spec 002 is now marked Shipped. Four things changed today to make this reachable: [ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md) gave *deployed and verified* a meaning that does not require Azure; #42 made *CI green* true in the DoD's full sense, since lint, dependency scanning and static analysis had never run; the `gatekeeper` reviewed Waitlist for the first time; and the stack was smoke-tested through nginx on the published port — join, idempotent re-join, status by code, 400 on a bad address, 404 on an unknown code, 401 on stats without the owner token. **DoD line 4 is now clear:** the last Waitlist finding — a database password containing `;` truncated by the migration script — was fixed and merged (#90, `4594257`), and its `INV-migrations-password` invariant caught the same defect in `products/shortener`, which nobody had looked at. **Caveats recorded rather than hidden:** the agent review was retrospective, not pre-merge; there is no alerting (deferred to Azure by ADR 0007); confirmation emails only reach the log; and no CI job starts the stack, so *verified* is a human step. A real email provider and Azure production remain owner-gated — see GO-LIVE.md.
 - [x] ≥80% of PRs pass CI on first run — measured on the live repo: 9/10 merged PRs (90%) passed CI on first attempt (only slice-1 ever needed a fix; #13 and #14 passed first run) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
-- [~] Cost per feature measured — **a measurement now exists, but it is not credible as a
-  per-feature figure, so this stays open.** The `ponytail` plugin installed 2026-11-30 writes one
-  row per session to `~/.config/ponytail/band/<project>.csv`; the first reads 48.1M tokens over 27
-  turns, 54 agent minutes, `cost_usd` 208.34. Three reasons not to tick it:
-  1. **Per session, not per feature.** That single row covers spec 007, four review-fix PRs and this
-     release. There is no attribution to a feature.
-  2. **The price is wrong for this account.** `cost_usd` values tokens at pay-per-use API list
-     prices. The account is on a flat **Pro** plan with extra usage **disabled** and `$0.00` spent,
-     so nobody is charged that figure — it is an upper bound on a counterfactual.
-  3. **Cache reads are priced as fresh input.** Most of those tokens are the same ~360k context
-     re-read each turn at roughly a tenth the cost, so the estimate is inflated beyond even the
-     plan mismatch.
-  What would close it is an owner decision, not more measurement: either track **agent minutes and
-  turns per feature** (available now, plan-independent, and honest), or track **real currency**,
-  which needs provider billing — Azure plus pay-per-use.
+- [x] Cost per feature measured — **in agent minutes and turns, by owner decision 2026-11-30**; the
+  method and the reasoning are in [cost-control.md](cost-control.md). Source is the `ponytail`
+  ledger (`~/.config/ponytail/band/<project>.csv`, local only — its webhook is deliberately unset).
+  First measurement: **30 turns, 67.8 agent minutes** across **9 merged PRs**, roughly 3.3 turns and
+  7.5 agent minutes per PR. *Currency is deliberately not tracked: the ledger's `cost_usd` column
+  prices tokens at pay-per-use API rates while this account is on a flat Pro plan with extra usage
+  disabled and $0.00 spent, and it prices cache reads as fresh input. A figure nobody is charged
+  would be worse than none. Currency returns when there is provider billing to read — Azure plus
+  pay-per-use.* **Known limit:** the ledger row is per session, so per-PR is the finest grain
+  available today and this session mixed two products with governance work. A true per-feature
+  figure needs one feature per session — a working discipline, not a measurement problem.
 
 ## Phase 2 — Autonomy and operations (scaffolded)
 
