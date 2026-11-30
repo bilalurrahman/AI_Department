@@ -48,7 +48,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ### Exit criteria (verify before declaring Phase 0 done)
 
-- [~] A trivial change goes PR → staging fully through CI with no manual steps — **local container path built** (spec 005 PR A: Dockerfiles + compose with real SQL Server + automatic migrations, CI builds both images on every PR); still *(needs Azure staging for the cloud path — owner action)*
+- [x] A trivial change goes PR → **deployed** fully through CI, with one owner command to deploy — reworded 2026-11-30 for a local deployment target ([ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md)). CI builds both products' images on every PR; `docker compose up` deploys. *"No manual steps" is not achievable against a local target — a GitHub-hosted runner cannot reach a developer machine — so the criterion now states the one step instead of pretending it is absent. Full automation returns with Azure (`GO-LIVE.md` §2).*
 - [ ] A restore test has been done and the restore time recorded *(owner action, needs a real DB)*
 - [ ] The owner can explain every gate
 
@@ -77,9 +77,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 
 ### Exit criteria (not met — need a real product + live infra)
 
-- [~] One real feature/product shipped through every step — Waitlist built from approved spec 002, behind the `Waitlist` flag. Now a full vertical: backend MVP (#12), SQL Server persistence via EF Core verified on CI against Sqlite (#13), the Angular customer-facing UI with its own CI job (#14), a hardening slice — opaque (non-enumerable) referral codes + owner-authenticated stats (#16), and a second approved feature — join confirmation email behind the `WaitlistEmails` flag from spec 003 (#17 spec, #18 build; logging sender shipped, real provider owner-gated), and a third approved feature — the owner referral leaderboard on `GET /waitlist/stats` from spec 004 (#19 spec, #20 build; `IWaitlistStore.TopReferrers` on both stores, ADR 0004, PII-free) — `products/waitlist/` — 2026-11-29. 75 backend tests + 10 frontend tests green in CI. *Built + merged to main through CI; the staging/production deploy + a real email provider remain owner-gated (Azure) — see GO-LIVE.md.*
+- [~] One real feature/product shipped through every step — Waitlist built from approved spec 002, behind the `Waitlist` flag. Now a full vertical: backend MVP (#12), SQL Server persistence via EF Core verified on CI against Sqlite (#13), the Angular customer-facing UI with its own CI job (#14), a hardening slice — opaque (non-enumerable) referral codes + owner-authenticated stats (#16), and a second approved feature — join confirmation email behind the `WaitlistEmails` flag from spec 003 (#17 spec, #18 build; logging sender shipped, real provider owner-gated), and a third approved feature — the owner referral leaderboard on `GET /waitlist/stats` from spec 004 (#19 spec, #20 build; `IWaitlistStore.TopReferrers` on both stores, ADR 0004, PII-free) — `products/waitlist/` — 2026-11-29. 75 backend tests + 10 frontend tests green in CI. *Built + merged to main through CI.* **Status 2026-11-30:** with [ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md) defining the local container stack as the deployment target, and the verify gate having run for the first time (below), this criterion finally has a path to `[x]`. What is still genuinely missing for one feature to clear all ten DoD lines: **no open blocking comments** (six review findings remain), **release notes drafted** (the `release-checklist` skill has never run), and **CI green** in the DoD's full sense — lint, dependency scanning and static analysis are absent from CI. A real email provider and Azure production remain owner-gated — see GO-LIVE.md.
 - [x] ≥80% of PRs pass CI on first run — measured on the live repo: 9/10 merged PRs (90%) passed CI on first attempt (only slice-1 ever needed a fix; #13 and #14 passed first run) — 2026-11-29. *Caveat: agent-driven build traffic, not steady-state product work.*
-- [ ] Cost per feature measured *(needs live runs + billing)*
+- [ ] Cost per feature measured — *no longer strictly blocked on Azure billing:* the `ponytail`
+  plugin installed 2026-11-30 has a `ledger` option (**on by default**) that writes per-task cost,
+  turns, tokens and agent time to `~/.config/ponytail/band/<project>.csv`. That is a local
+  cost-per-task feed; mapping tasks to features and reporting it is unstarted, and provider billing
+  remains the authoritative figure.
 
 ## Phase 2 — Autonomy and operations (scaffolded)
 
@@ -103,6 +107,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Spec 007 complete — songs backend restructured into vertical slices (`Features/`, `Infrastructure/`, `Program.cs` 164→34 lines, tests unmodified), keyset paging on `GET /favourites` (no schema change, proven pushed to SQL), and debounced search-as-you-type (one request per search, not per keystroke) — 2026-11-30 (#34, #35, #36). *95 backend + 42 frontend tests, all offline.*
 - [x] Waitlist SQL tests now actually test SQL — `SqlEndpointTests` supplied the connection string via `ConfigureAppConfiguration`, which runs *after* `Program` has already chosen a store, so every one of them had been passing against the in-memory store; fixed with `UseSetting` and pinned by two permanent store-type assertions, plus restart and leaderboard coverage through the real store — 2026-11-30 (#31). *Found by adding the same assertion to Songs in #29; no bug in the store itself, but its persistence had never been exercised.*
 - [x] Eval runner implemented so regressions block changes — `evals/run.sh` drives the real hooks + product invariants, exits non-zero on regression; wired into `evals.yml` — 2026-11-29 (#8)
+- [x] **Standing engineering conventions recorded** — the `ponytail` skill is active for all backend and frontend work, and the backend standard is vertical slices + CQRS + MediatR; full rules in `templates/product-template/backend/CLAUDE.md`, placed in the backend folder so they are directory-scoped and inherited by a new product. Both plugins (`department@ai-department`, `ponytail@ponytail`) installed and enabled — 2026-11-30 (#38). *No product uses CQRS or MediatR yet; converting one needs its own spec per product.*
+- [x] **The verify gate ran for the first time** — `/department:verify` over the ten PRs merged 2026-11-30, via three `gatekeeper` agents (songs backend, songs frontend, containers + the waitlist fix). **Nine blocking findings, all three areas FAIL.** Until this point every PR had been merged on the author's own verification; this is Phase 1 exit criterion 1's missing step — 2026-11-30. *Four findings verified independently: 95/95 tests passed with the idempotency recovery path destroyed; PR #31 merged as an empty commit; both compose stacks published on `0.0.0.0` while their own comments said localhost-only; CI never ran lint, dependency scanning or static analysis.*
+- [~] **Review findings being fixed** — [#39](https://github.com/bilalurrahman/AI_Department/pull/39) published ports bound to `127.0.0.1` with a new `INV-compose-localhost` eval invariant, and [#40](https://github.com/bilalurrahman/AI_Department/pull/40) a genuinely interleaved idempotency race test plus the correction of ADR 0006's false "tested directly" claim. **Both open, not merged** — 2026-11-30. *Six blocking findings remain: the search double-fire and swallowed clear, the vacuous debounce test, the missing `aria-live` region, unfiltered URLs on `POST /favourites`, the `;` connection-string parser, and the absent container smoke test.*
 - [ ] Golden tasks expanded toward 30–50 as features ship *(ongoing; deterministic checks added per task)*
 
 ---
@@ -110,7 +117,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ## Open questions (PLAYBOOK section 14) — status
 
 1. Stack — **confirmed**: .NET, SQL Server, Angular, containers; CI/CD + board on GitHub; cloud Azure. (ADR 0002)
-2. Hosting and cloud — Azure assumed; **confirm subscription/region before Phase 1**.
+2. Hosting and cloud — **partly confirmed** 2026-11-30: **deployment is local** (the product's own
+   container stack) until Azure exists; **Azure is production**, later. See
+   [ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md). *Still unconfirmed:
+   the Azure subscription and region themselves (`GO-LIVE.md` §2).*
 3. Data and compliance — **unconfirmed**. See `docs/department/data-classification.md` (defaults, needs owner sign-off).
 4. First product / first user — **confirmed** 2026-11-29: Waitlist MVP (`products/waitlist/`, spec 002); first user = an early prospective customer joining the waitlist. First feature taken through the pipeline.
 5. Second product — unknown.

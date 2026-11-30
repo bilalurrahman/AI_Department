@@ -46,7 +46,9 @@ and those decisions exist. Install the plugin: `plugins/department/README.md`.
 
 - Build: `dotnet build` (backend), `npm run build` (frontend) — see template READMEs
 - Test: `dotnet test`, `npm test`
-- Lint: `dotnet format --verify-no-changes`, `npm run lint`
+- Lint: `dotnet format --verify-no-changes` (per csproj — the products have no `.sln`). **No
+  frontend has a `lint` script**; Angular 19 ships no linter and none was added, so `npm run lint`
+  does not exist. Do not cite it as a check until it does.
 - Run locally: see `templates/product-template/README.md`
 
 ## Architecture
