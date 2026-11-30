@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 using Songs.Features.Favourites;
@@ -101,14 +102,45 @@ public class SqlFavouritesStoreTests : IDisposable
         Assert.Throws<DbUpdateException>(() => ctx.SaveChanges());
     }
 
-    [Fact]
-    public void Add_recovers_when_another_writer_won_the_race()
+    /// <summary>
+    /// Runs <paramref name="interleave"/> once from inside the store's <c>SaveChanges</c>, after the
+    /// store has already read and decided to insert but before its row reaches the database. That
+    /// window is the whole point of the recovery path, and nothing outside <c>SaveChanges</c> can
+    /// reach it: a competing write issued before <c>Add</c> is simply found by the store's own read,
+    /// which takes the ordinary "already there" branch instead. Uses EF's own interception point, so
+    /// no production code is altered to make it testable.
+    /// </summary>
+    private sealed class Interleave(Action interleave) : SaveChangesInterceptor
     {
-        // Simulate the race the store is built to survive: the row appears between the store's read
-        // and its insert. Writing it directly from another context is exactly that interleaving.
-        var store = Store();
-        using (var other = new SongsDbContext(_options))
+        private bool done;
+
+        public override InterceptionResult<int> SavingChanges(
+            DbContextEventData eventData, InterceptionResult<int> result)
         {
+            if (!done)
+            {
+                done = true;
+                interleave();
+            }
+
+            return base.SavingChanges(eventData, result);
+        }
+    }
+
+    private SqlFavouritesStore StoreThatRacesWith(Action interleave) =>
+        new(new SongsDbContext(new DbContextOptionsBuilder<SongsDbContext>()
+            .UseSqlite(_conn)
+            .AddInterceptors(new Interleave(interleave))
+            .Options));
+
+    [Fact]
+    public void Add_recovers_when_another_writer_wins_between_the_read_and_the_write()
+    {
+        // The real interleaving: our read found nothing, then someone else committed this track, so
+        // our insert is the one the unique index rejects. ADR 0006 exists for exactly this moment.
+        var store = StoreThatRacesWith(() =>
+        {
+            using var other = new SongsDbContext(_options);
             other.Favourites.Add(new FavouriteRow
             {
                 ProviderTrackId = "1",
@@ -118,13 +150,25 @@ public class SqlFavouritesStoreTests : IDisposable
                 AddedAt = DateTimeOffset.UtcNow,
             });
             other.SaveChanges();
-        }
+        });
 
         var result = store.Add(Song("1", "Loser"));
 
-        // The caller gets the row that won, not an exception and not a duplicate.
+        // The caller gets the row that won — not an exception, and not a duplicate.
         Assert.Equal("Winner", result.Title);
         Assert.Single(Store().Page(100));
+    }
+
+    [Fact]
+    public void Add_rethrows_when_the_failure_was_not_the_uniqueness_race()
+    {
+        // A DbUpdateException with no winning row behind it is a genuine failure. Swallowing it
+        // would report success for a write that never happened, which is worse than a 500.
+        var store = StoreThatRacesWith(
+            () => throw new DbUpdateException("not a duplicate — a real write failure"));
+
+        Assert.Throws<DbUpdateException>(() => store.Add(Song("1", "Loser")));
+        Assert.Empty(Store().Page(100));
     }
 
     [Fact]
