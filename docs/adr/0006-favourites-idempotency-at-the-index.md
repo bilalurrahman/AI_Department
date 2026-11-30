@@ -70,6 +70,20 @@ against. `AddedAt` is stored for display, not for sorting.
 - A re-add returns the **stored** row, so newer metadata for the same track id is ignored. That
   matches the in-memory store and the spec's idempotency wording. Refreshing stale metadata would
   be a separate, explicit operation.
-- Tested directly: one test writes a conflicting row from a second `DbContext` between the store's
-  read and its insert, and asserts the caller gets the winning row; another asserts the database
-  itself rejects a duplicate, so the guarantee is verified where it actually lives.
+- Tested directly, and the tests are verified by mutation. `Interleave`, a test-only EF
+  `SaveChangesInterceptor`, lands a competing write from a second `DbContext` inside the store's
+  `SaveChanges` — after it has read and decided to insert, before its row reaches the database.
+  That window is the only one the recovery path answers, and it cannot be reached from outside
+  `SaveChanges`: a competing write issued before `Add` is simply found by the store's own read,
+  which takes the ordinary "already there" branch. A second test drives a `DbUpdateException` with
+  no winning row behind it and asserts the exception surfaces. Each was confirmed to fail when its
+  branch is broken — replacing the recovery with a rethrow fails the first; returning the losing
+  row instead of rethrowing fails the second. A third test asserts the database itself rejects a
+  duplicate, so the guarantee is also verified where it lives.
+
+  **History.** Until the follow-up PR that added these tests, this bullet claimed the interleaved test existed when it did not. The
+  original test committed the competing row *before* calling `Add`, so the store's own read found
+  it and returned early; the `catch` block was never entered by any test, and the whole suite
+  passed with the recovery path replaced by a `throw`. The code was correct throughout — only its
+  coverage, and this ADR, were wrong. Recorded because an ADR that overstates its evidence is
+  worse than one that admits a gap: it invites the next reader to simplify the thing it protects.
