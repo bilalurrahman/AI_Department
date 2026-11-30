@@ -22,6 +22,19 @@ production-impacting action without review in Phases 0–3.**
 
 ## Dependency updater — L3
 
+> **Status: LIVE since 2026-11-30, ahead of the Phase 2 gate.** `.github/dependabot.yml` was added
+> in #42 to satisfy the Definition of Done's "dependency scan" line, and it is this agent: weekly
+> trigger, opens PRs, never merges, kill switch exactly as specified below. Its *capped number of
+> PRs per run* was missing from one ecosystem, and it opened **37 PRs in minutes — 31 of them
+> major-version bumps that would each have broken a version-pinned stack**. Caps and major-version
+> ignores were added in #78 and 38 PRs were closed. Nothing merged; no model budget was spent,
+> since Dependabot is GitHub's own service rather than an LLM agent.
+>
+> Two lessons worth keeping: the guardrail that was missing was the one this spec already named,
+> and the DoD's Phase 1 requirement for dependency *scanning* collides with this document gating
+> the dependency *updater* to Phase 2. The line is whether the process opens PRs on its own. It
+> does, so it is this agent. **The other four remain off** — see `GO-LIVE.md` §6.
+
 - **Trigger:** weekly schedule.
 - **Inputs:** manifest/lock files, advisory feeds.
 - **Allowed:** open PRs with updates, run tests. **Never merge.**

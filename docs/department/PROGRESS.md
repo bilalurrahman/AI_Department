@@ -96,7 +96,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 - [x] Autonomous agent specs: triage, dependency updater, release, incident, stale cleanup — `autonomous-agents.md` — 2026-11-28
 - [x] Config stubs: `dependabot.yml`, scheduled `triage.yml` (product template) — 2026-11-28
 - [x] Metrics dashboard design — `dashboard.md` — 2026-11-28
-- [ ] Agents actually running with scoped tokens + cost caps *(owner action; needs live repo + Phase 2 billing)*
+- [~] Agents actually running with scoped tokens + cost caps — **one of the five is live, unintentionally.** The **dependency updater** is Dependabot, and `.github/dependabot.yml` (added 2026-11-30 in #42 for the DoD's dependency-scan line) is the kill switch its own spec names. It runs weekly, opens PRs and never merges, as specified; the *capped PRs per run* guardrail was missing from one ecosystem and it opened 37 PRs in minutes, 31 of them stack-breaking, before caps and major ignores landed in #78. Nothing merged, no model budget spent (GitHub's service, not an LLM agent). *The remaining four — triage, release, incident, stale cleanup — stay off behind the [Phase 2 gate](GO-LIVE.md), which is closed on two owner preconditions: an Azure production environment and real budget caps.* The DoD requiring dependency scanning in Phase 1 while `autonomous-agents.md` gates the updater to Phase 2 is a documented conflict, now resolved in both files.
 - [ ] Agent traces stored and searchable *(owner action)*
 
 ## Phase 3 — Scale and hardening (scaffolded)
