@@ -48,6 +48,12 @@ services:
     environment:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
       MSSQL_DB: ${MSSQL_DB:-Waitlist}
+      # Discrete values for apply-migrations.sh. The connection string below cannot carry a
+      # password containing ';' — the field ends there — and .env.example asks for a symbol.
+      SQL_SERVER: db
+      SQL_DB: ${MSSQL_DB:-Waitlist}
+      SQL_USER: sa
+      SQL_PASSWORD: ${MSSQL_SA_PASSWORD}
       ConnectionStrings__Default: "Server=db;Database=${MSSQL_DB:-Waitlist};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
     volumes:
       - ./db:/db:ro

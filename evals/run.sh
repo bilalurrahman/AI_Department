@@ -18,6 +18,7 @@
 #   GT-003/GT-008 (proxy)  require-tests blocks source-only commits, allows commits with tests
 #   INV-health-robust      every product /health uses a runtime-robust string body
 #   INV-compose-localhost  every published container port binds 127.0.0.1
+#   INV-migrations-password  a ';' in a DB password is not silently truncated
 #
 # Judgement / live-agent tasks (GT-001/002/004/007/009/010) are NOT automated here.
 # See docs/department/EVALS.md for why and how to add checks.
@@ -185,6 +186,31 @@ if [ -z "$bind_bad" ]; then
   record "INV-compose-localhost" pass "every published port binds 127.0.0.1"
 else
   record "INV-compose-localhost" fail "port published on all interfaces in:$bind_bad"
+fi
+
+# ---- INV-migrations-password: a ';' in the password survives ----------------------
+# apply-migrations.sh used to derive every field from the connection string, where a password
+# field simply ends at the first ';'. The result was a silent login with a truncated password and
+# an error that pointed at credentials rather than at the parser. Discrete values now win; this
+# proves it, and that the no-config case still fails loudly.
+pw_bad=""
+while IFS= read -r script; do
+  [ -z "$script" ] && continue
+  rel="${script#"$repo_root/"}"
+  out="$(SQL_SERVER=db SQL_DB=D SQL_USER=sa SQL_PASSWORD='Local;Dev1!' bash "$script" --print-config 2>/dev/null || true)"
+  case "$out" in
+    *"password_len=11"*) ;;                       # the whole password, semicolon included
+    *) pw_bad="$pw_bad $rel(override)" ;;
+  esac
+  # With nothing supplied it must refuse rather than run with empty credentials.
+  if SQL_SERVER= SQL_DB= SQL_USER= SQL_PASSWORD= ConnectionStrings__Default=        bash "$script" --print-config >/dev/null 2>&1; then
+    pw_bad="$pw_bad $rel(no-config)"
+  fi
+done < <(find "$repo_root/products" -name apply-migrations.sh 2>/dev/null)
+if [ -z "$pw_bad" ]; then
+  record "INV-migrations-password" pass "discrete credentials win; empty config refused"
+else
+  record "INV-migrations-password" fail "migration credential handling:$pw_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------
