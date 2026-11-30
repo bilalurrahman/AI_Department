@@ -1,0 +1,45 @@
+# Static analysis — the third of the three checks the Definition of Done names and CI never ran
+# (the others, lint and dependency scanning, land in ci.yml and .github/dependabot.yml).
+#
+# build-mode: none for C#: the products have no .sln, so autobuild has nothing to discover.
+# None-mode analyses the source directly, which is what we want here — the dotnet job already
+# proves the code compiles.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Monday 03:00 UTC. A scheduled run catches advisories published after a PR merged.
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+          - language: javascript-typescript
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyse
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

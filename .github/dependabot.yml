@@ -1,0 +1,42 @@
+# Dependency scanning for the whole repo. This file MUST live at the repository root:
+# GitHub reads only `.github/dependabot.yml` here and ignores nested ones, so the copies under
+# products/*/.github/ and templates/product-template/.github/ have never done anything. They are
+# kept as the per-product template for a product that is split into its own repo.
+#
+# Opens PRs with updates; never merges. Kill switch: delete this file, or disable Dependabot for
+# the repo in Settings → Code security.
+version: 2
+updates:
+  # Backends. Globs so a new product is covered without editing this file — the failure mode of the
+  # CI matrices, which enumerate product names and silently gate nothing when one is missing.
+  - package-ecosystem: nuget
+    directories:
+      - "/products/*/backend/*"
+      - "/templates/product-template/backend/*"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: ["type:chore", "deps"]
+
+  # Frontends.
+  - package-ecosystem: npm
+    directories:
+      - "/products/*/frontend"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: ["type:chore", "deps"]
+
+  # The workflows themselves. Action versions are pinned by tag, so this is how they get bumped.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }
+    labels: ["type:chore", "deps"]
+
+  # Base images in the Dockerfiles. ADR 0007 notes these float on moving tags
+  # (nginx:alpine, mssql/server:2022-latest); this at least surfaces the drift.
+  - package-ecosystem: docker
+    directories:
+      - "/products/*/backend"
+      - "/products/*/frontend"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: ["type:chore", "deps"]
