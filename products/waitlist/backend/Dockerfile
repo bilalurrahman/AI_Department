@@ -4,7 +4,7 @@
 # Building inside the SDK image means the net8.0 build does not depend on the host SDK — handy on a
 # dev box that only has a newer .NET installed (see <RollForward> in Waitlist.csproj).
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore first, with only the project file copied, so the layer caches until dependencies change.
