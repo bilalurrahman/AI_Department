@@ -33,6 +33,10 @@ Versions pinned in csproj/package.json.
   (`AddXxx` for services, `MapXxx` for endpoints). Do not put feature logic in `Program.cs`, and do
   not reach into another slice: the single deliberate cross-slice reference is `SongResult`, which
   `IFavouritesStore.Add` takes, and it is commented as such.
+- **Not here yet: CQRS and MediatR.** The department standard is vertical slices **plus** CQRS
+  dispatched through MediatR (department `CLAUDE.md` → *Engineering conventions*). This backend has
+  the slices only — endpoints call services directly. Converting it needs its own approved spec; do
+  not half-convert it while building something else.
 - `backend/tests` — xUnit unit tests + `WebApplicationFactory` integration tests.
 - `frontend/` — Angular 19 standalone app (search, add, remove).
 - `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates

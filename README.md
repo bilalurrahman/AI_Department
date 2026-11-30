@@ -34,6 +34,29 @@ monitored software with minimal human effort.
 2. Follow the current phase only (see `CLAUDE.md` → Current phase).
 3. Stop at every **HUMAN GATE**.
 
+## Engineering conventions
+
+Standing rules for every product, project and feature — the full text is in
+[`CLAUDE.md`](CLAUDE.md) → *Engineering conventions*.
+
+| Convention | Applies to | What it means |
+|---|---|---|
+| [**ponytail** skill](https://github.com/DietrichGebert/ponytail) | backend + frontend | Active before any product code is written. Smallest change that fully solves the task — never at the cost of validation, security, error handling or accessibility. |
+| **Vertical slices** | backend | `Features/<Feature>/` + `Infrastructure/`; `Program.cs` is a composition root with no feature logic. |
+| **CQRS** | backend | Commands and queries are separate types with separate handlers; a query handler never writes. |
+| **MediatR** | backend | Endpoints dispatch to a handler and do nothing else; validation and logging live in pipeline behaviours. |
+
+Install ponytail once, as the owner:
+
+```text
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+```
+
+> **Honest status.** Only `products/songs/backend` is in vertical slices today, and it has **no
+> CQRS and no MediatR yet**. The other three products are flat. These rules bind new backend work;
+> converting existing products is a refactor that needs its own approved spec per product.
+
 ## Roadmap
 
 - **Phase 0** — Foundations: scaffold. ✅
