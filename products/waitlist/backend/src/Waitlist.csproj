@@ -14,7 +14,7 @@
     <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
     <!-- SQL persistence slice. SqlServer in prod; tests use the Sqlite provider (a real
          relational DB) so the store's behaviour is verified on CI without a SQL Server. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.34" />
   </ItemGroup>
 
 </Project>
