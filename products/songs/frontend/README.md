@@ -51,6 +51,23 @@ Search results come from a third party, so they are **data, not instructions**
 Both rules are covered by tests, including one that feeds a title containing `<img onerror=…>` and
 asserts no element is created.
 
+## Search as you type
+
+The search box searches while you type, debounced by **300 ms** (`DEBOUNCE_MS` in
+`app.component.ts`). Typing a ten-character term costs **one** request, not ten — which matters
+because the iTunes Search API rate-limits at roughly 20 requests a minute, so a request per
+keystroke would burn the budget on a single search.
+
+Typed and submitted searches share one RxJS pipeline ending in `switchMap`, which is what makes a
+stale response harmless: starting a newer search **cancels** the older request, so a slow answer
+for "bohem" can never overwrite a fast one for "bohemian rhapsody". The tests assert the
+cancellation, not just the final state. The Search button bypasses the debounce and runs
+immediately.
+
+Errors are caught **inside** the inner observable. An error allowed to reach the outer stream would
+complete it and silently kill search for the rest of the session; there is a test that fails a
+search and then asserts the next keystroke still searches.
+
 ## Behaviour worth knowing
 
 - **Adding is idempotent.** The server returns the entry that already exists, so a double click (or
@@ -59,6 +76,8 @@ asserts no element is created.
 - **A search outage does not touch your favourites.** A `502` from the provider shows a search-only
   error and says so; the stored list stays on screen. This is asserted in a test.
 - **A stale delete is not an error.** If the server answers `404`, the row is simply dropped.
+- **The favourites list is paged** (25 at a time) with a **Load more** button. Pages are appended
+  and de-duplicated by id, and a failed page leaves what is already on screen alone.
 
 ## Structure
 

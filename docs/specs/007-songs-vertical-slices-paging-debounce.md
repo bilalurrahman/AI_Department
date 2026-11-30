@@ -1,8 +1,13 @@
 # Spec 007: Songs — vertical slices, paged favourites, debounced search
 
-Status: Approved
+Status: Shipped
 Owner: bilal   Product: Songs   Date: 2026-11-30
 
+> **Shipped 2026-11-30 in three PRs:** A — vertical slices (#34, no behaviour change, tests
+> unmodified apart from `using` lines); B — keyset paging (#35, `Page(limit, afterId)` replacing
+> `All()`, no schema change); C — debounced search (#36, one RxJS pipeline ending in `switchMap`).
+> Backend 95 tests, frontend 42, all offline.
+>
 > **Approved by the owner on 2026-11-30 — all three parts, with the drafted assumptions confirmed:**
 > scope is **`products/songs/backend` only** (OPEN 1), "rebound effect" means **debounce at 300 ms**
 > (OPEN 2), and the restructure **goes ahead now** rather than being deferred (OPEN 3).

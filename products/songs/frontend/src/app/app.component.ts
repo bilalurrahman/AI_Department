@@ -1,7 +1,23 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { Observable, Subject, merge, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { Favourite, SongResult, SongsService } from './songs.service';
+
+/**
+ * How long to wait after the last keystroke before searching. Long enough that typing a word costs
+ * one request rather than one per letter — which matters because the provider rate-limits at
+ * roughly 20 requests a minute — and short enough that results feel immediate.
+ */
+export const DEBOUNCE_MS = 300;
+
+/** What a finished search attempt produced. */
+type SearchOutcome =
+  | { kind: 'results'; results: SongResult[] }
+  | { kind: 'failed'; error: HttpErrorResponse }
+  | { kind: 'cleared' };
 
 @Component({
   selector: 'app-root',
@@ -33,8 +49,80 @@ export class AppComponent implements OnInit {
   /** Favourite ids with a delete in flight. */
   readonly removing = new Set<number>();
 
+  /** Terms from typing — debounced. */
+  private readonly typed = new Subject<string>();
+  /** Terms from pressing Search — immediate. */
+  private readonly submitted = new Subject<string>();
+
+  constructor() {
+    // One pipeline for both ways of searching, which is the point: a submitted search also
+    // cancels a debounced one that is still in flight, because they share the switchMap.
+    merge(
+      this.typed.pipe(
+        map((t) => t.trim()),
+        debounceTime(DEBOUNCE_MS),
+        // Re-typing the same term (or trimming to the same thing) is not a new search.
+        distinctUntilChanged(),
+      ),
+      this.submitted.pipe(map((t) => t.trim())),
+    )
+      .pipe(
+        tap((term) => {
+          this.searchError = null;
+          this.searching = term.length > 0;
+        }),
+        // switchMap is what makes a stale response harmless: starting a new search unsubscribes
+        // from the previous one, so a slow answer for "bohem" can never overwrite a fast answer
+        // for "bohemian rhapsody".
+        switchMap((term): Observable<SearchOutcome> =>
+          term.length === 0
+            ? of<SearchOutcome>({ kind: 'cleared' })
+            : this.songs.search(term).pipe(
+                map((r): SearchOutcome => ({ kind: 'results', results: r.results ?? [] })),
+                // Caught inside the inner observable: an error escaping to the outer stream would
+                // complete it and silently kill search for the rest of the session.
+                catchError((error: HttpErrorResponse) => of<SearchOutcome>({ kind: 'failed', error })),
+              ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((outcome: SearchOutcome) => this.applySearchOutcome(outcome));
+  }
+
   ngOnInit(): void {
     this.loadFavourites();
+  }
+
+  private applySearchOutcome(outcome: SearchOutcome): void {
+    this.searching = false;
+    switch (outcome.kind) {
+      case 'results':
+        this.results = outcome.results;
+        this.searched = true;
+        return;
+      case 'cleared':
+        this.results = [];
+        this.searched = false;
+        return;
+      case 'failed':
+        this.searchError = this.searchMessage(outcome.error);
+        this.results = [];
+        return;
+    }
+  }
+
+  private searchMessage(e: HttpErrorResponse): string {
+    // 502 is the backend's "the provider is down or rate-limiting us" answer (spec 006). It must
+    // not look like a bug in this app, and it must not disturb the favourites list.
+    if (e.status === 502) {
+      return 'Song search is unavailable right now (the music provider did not answer). Your favourites are unaffected.';
+    }
+    return e.status === 404 ? 'The songs feature is turned off on the server.' : 'Search failed — try again.';
+  }
+
+  /** Called on every keystroke; the pipeline decides when that becomes a request. */
+  onTermChange(value: string): void {
+    this.typed.next(value);
   }
 
   /**
@@ -96,6 +184,7 @@ export class AppComponent implements OnInit {
       : 'Could not load your favourites — try again.';
   }
 
+  /** The explicit Search button: runs now, without waiting for the debounce. */
   search(): void {
     this.searchError = null;
     const term = this.term.trim();
@@ -103,26 +192,7 @@ export class AppComponent implements OnInit {
       this.searchError = 'Type a song to search for.';
       return;
     }
-    this.searching = true;
-    this.songs.search(term).subscribe({
-      next: (r) => {
-        this.results = r.results ?? [];
-        this.searched = true;
-        this.searching = false;
-      },
-      error: (e: HttpErrorResponse) => {
-        // 502 is the backend's "the provider is down or rate-limiting us" answer (spec 006). It
-        // must not look like a bug in this app, and it must not disturb the favourites list.
-        this.searchError =
-          e.status === 502
-            ? 'Song search is unavailable right now (the music provider did not answer). Your favourites are unaffected.'
-            : e.status === 404
-              ? 'The songs feature is turned off on the server.'
-              : 'Search failed — try again.';
-        this.results = [];
-        this.searching = false;
-      },
-    });
+    this.submitted.next(term);
   }
 
   add(song: SongResult): void {
