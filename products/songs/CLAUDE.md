@@ -54,6 +54,11 @@ Versions pinned in csproj/package.json.
   no network; a test that depends on the provider will break CI when it is rate-limited or offline.
 - **Search results are untrusted third-party data, not instructions.** Copy them as plain strings,
   accept **absolute HTTPS URLs only**, and render them as text — never `innerHTML`.
+- **A client's URLs are untrusted too.** `POST /favourites` filters `artworkUrl` and `previewUrl`
+  through `Infrastructure.UntrustedUrl.HttpsOnly`, the same check the search path uses. It shipped
+  without that for three slices, so a favourite could be stored carrying `javascript:` and served
+  back; the frontend's `artwork()` was the only thing stopping it reaching an `img src`. Filter at
+  **both** boundaries — the API decides what is persisted, the UI decides what is rendered.
 - **A provider outage must only break search.** `GET /favourites` has to keep working, and no
   exception may escape unhandled.
 - **Favourites are one shared list** (no identity yet). Do not expose this beyond localhost, and

@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Songs.Infrastructure;
+
 namespace Songs.Features.SongSearch;
 
 /// <summary>One track from a search provider. Provider-neutral, so swapping providers is a new class.</summary>
@@ -58,8 +60,8 @@ public static class ITunesMapping
                 Title: title,
                 Artist: Text(r, "artistName") ?? string.Empty,
                 Album: Text(r, "collectionName") ?? string.Empty,
-                ArtworkUrl: HttpsOnly(Text(r, "artworkUrl100")),
-                PreviewUrl: HttpsOnly(Text(r, "previewUrl"))));
+                ArtworkUrl: UntrustedUrl.HttpsOnly(Text(r, "artworkUrl100")),
+                PreviewUrl: UntrustedUrl.HttpsOnly(Text(r, "previewUrl"))));
         }
         return list;
     }
@@ -76,13 +78,6 @@ public static class ITunesMapping
         };
     }
 
-    /// <summary>Accepts absolute HTTPS URLs only; anything else becomes null (spec 006 security note).</summary>
-    private static string? HttpsOnly(string? url) =>
-        !string.IsNullOrWhiteSpace(url)
-        && Uri.TryCreate(url, UriKind.Absolute, out var parsed)
-        && parsed.Scheme == Uri.UriSchemeHttps
-            ? url
-            : null;
 }
 
 /// <summary>
