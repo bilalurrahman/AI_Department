@@ -40,6 +40,50 @@ jobs:
         run: |
           echo "Reminder: update docs/department/PROGRESS.md for any completed checklist item."
 
+  # Lint, which CI never ran despite the Definition of Done naming it. Format only: `dotnet format`
+  # also has --verify-no-changes for style/analyzer rules, and the compiler already enforces the
+  # ones that matter here via TreatWarningsAsErrors.
+  #
+  # Per csproj, because no product has a .sln — `dotnet format` with no path cannot find a
+  # workspace and throws. Discovered from git, not an enumerated list, so a new product is covered
+  # without editing this file.
+  #
+  # Note for anyone running this on Windows: it will report thousands of ENDOFLINE errors locally
+  # and none here. Git stores LF and .editorconfig sets end_of_line = lf, so a Windows working tree
+  # has CRLF that the Ubuntu runner never sees. There is no formatting debt behind those.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Format check (every product and template project)
+        shell: bash
+        run: |
+          # git ls-files, not a ** glob: globstar would also walk products/*/frontend/node_modules,
+          # which is enormous on a developer machine. This also lints only tracked files.
+          mapfile -t projects < <(git ls-files 'products/**/*.csproj' 'templates/**/*.csproj')
+          if [ ${#projects[@]} -eq 0 ]; then
+            echo "No projects found — nothing to check."
+            exit 0
+          fi
+          failed=()
+          for proj in "${projects[@]}"; do
+            echo "::group::dotnet format --verify-no-changes $proj"
+            if ! dotnet format "$proj" --verify-no-changes --verbosity minimal; then
+              failed+=("$proj")
+            fi
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "Formatting violations in: ${failed[*]}"
+            echo "Fix with: dotnet format <csproj>"
+            exit 1
+          fi
+          echo "All ${#projects[@]} projects are formatted."
+
   dotnet:
     runs-on: ubuntu-latest
     steps:
