@@ -145,14 +145,121 @@ describe('AppComponent search debounce', () => {
     flush();
   }));
 
-  it('does not leave the spinner on after an empty term', fakeAsync(() => {
+  it('clears the spinner when a term is emptied mid-search', fakeAsync(() => {
     const fixture = start();
     const c = fixture.componentInstance;
+
+    // The previous version of this test called onTermChange('') on a fresh component and asserted
+    // searching was false. searching starts false and nothing made it true, so it passed with the
+    // whole pipeline deleted. Put a request in flight first, or the assertion proves nothing.
+    c.onTermChange('queen');
+    tick(DEBOUNCE_MS);
+    expect(c.searching).toBeTrue();
+    const inFlight = searches()[0];
 
     c.onTermChange('');
     tick(DEBOUNCE_MS);
 
+    expect(inFlight.cancelled).toBeTrue();
     expect(c.searching).toBeFalse();
+    expect(c.results).toEqual([]);
+    expect(c.searched).toBeFalse();
+    flush();
+  }));
+
+  it('types then presses Search: one request, not two', fakeAsync(() => {
+    const fixture = start();
+    const c = fixture.componentInstance;
+
+    // The bug this pins: the typed and submitted branches each had their own
+    // distinctUntilChanged, so they disagreed about what had been searched. Pressing Search
+    // mid-burst searched immediately, then the debounce settled on the same term and searched
+    // again — two requests against a provider that rate-limits at ~20 a minute.
+    type(fixture, 'queen');
+    c.search();
+
+    const immediate = searches();
+    expect(immediate.length).toBe(1);
+    immediate[0].flush({ results: [song('1', 'Bohemian Rhapsody')] });
+
+    // Let the debounce fire. It must not produce a second request for the same term.
+    tick(DEBOUNCE_MS * 2);
+    expect(searches().length).toBe(0);
+
+    expect(c.results.length).toBe(1);
+    flush();
+  }));
+
+  it('clearing the box still clears, even after a submitted search for the old term', fakeAsync(() => {
+    const fixture = start();
+    const c = fixture.componentInstance;
+
+    // Second half of the same defect: with per-branch state, the typed branch could hold '' as
+    // its last value while a submitted search ran, so the clearing '' was dropped as "unchanged"
+    // and stale results sat under an empty box with the button stuck on "Searching…".
+    c.onTermChange('');
+    tick(DEBOUNCE_MS);
+
+    type(fixture, 'ab');
+    c.search();
+    searches()[0].flush({ results: [song('2', 'Abbey Road')] });
+    expect(c.results.length).toBe(1);
+
+    c.term = '';
+    c.onTermChange('');
+    tick(DEBOUNCE_MS);
+
+    expect(searches().length).toBe(0);
+    expect(c.results).toEqual([]);
+    expect(c.searching).toBeFalse();
+    expect(c.searched).toBeFalse();
+    flush();
+  }));
+
+  it('pressing Search twice for the same term searches again', fakeAsync(() => {
+    const fixture = start();
+    const c = fixture.componentInstance;
+    c.term = 'queen';
+
+    c.search();
+    searches()[0].flush({ results: [] });
+
+    // An explicit press is forced: de-duplication must not swallow it, or the button looks broken
+    // when someone retries after a failure.
+    c.search();
+
+    // httpMock.match() dequeues, so capture once — calling searches() twice loses the request.
+    const second = searches();
+    expect(second.length).toBe(1);
+    second[0].flush({ results: [] });
+    flush();
+  }));
+
+  it('announces search state for screen readers', fakeAsync(() => {
+    const fixture = start();
+    const c = fixture.componentInstance;
+
+    // Results change without any action a screen reader would announce, so a live region states
+    // what happened. Nothing is announced before the first search.
+    expect(c.searchStatus).toBe('');
+
+    c.onTermChange('queen');
+    tick(DEBOUNCE_MS);
+    expect(c.searchStatus).toBe('Searching…');
+
+    searches()[0].flush({ results: [song('1', 'Bohemian Rhapsody')] });
+    expect(c.searchStatus).toBe('1 result.');
+
+    c.onTermChange('nothing at all');
+    tick(DEBOUNCE_MS);
+    searches()[0].flush({ results: [] });
+    expect(c.searchStatus).toBe('No songs matched that search.');
+
+    // An error has its own role="alert"; the status region must not repeat it.
+    c.onTermChange('boom');
+    tick(DEBOUNCE_MS);
+    searches()[0].flush({ error: 'x' }, { status: 502, statusText: 'Bad Gateway' });
+    expect(c.searchStatus).toBe('');
     flush();
   }));
 

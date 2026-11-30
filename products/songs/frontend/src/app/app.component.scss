@@ -146,3 +146,17 @@ button.more {
   margin-top: 0.75rem;
   color: #b00020;
 }
+
+// Visible to screen readers only. Not `display: none` and not `visibility: hidden` — both remove
+// the element from the accessibility tree, which would stop the live region announcing anything.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
