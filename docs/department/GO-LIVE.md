@@ -70,9 +70,44 @@ subscription to run.
 
 ## 6. Phase 2 — autonomy (only after Phase 1 has shipped a real feature) — [GATE] [MONEY]
 
-Do **not** start these until a real feature has gone PR → staging → production through the pipeline
-and the budget/caps above are live. Enabling autonomous agents early is explicitly out of bounds
-(`CLAUDE.md`, `autonomous-agents.md`).
+Do **not** start these until **both** preconditions below are true. Enabling autonomous agents
+early is explicitly out of bounds (`CLAUDE.md`, `autonomous-agents.md`).
+
+**Precondition 1 — a real feature has reached production.** Production means an Azure environment
+(§2–3 of this document). [ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md)
+made the local container stack the *deployment target* for the Definition of Done, and that
+**does not satisfy this gate**. Stated explicitly because the wording used to say
+"PR → staging → production" and ADR 0007 removed "staging" as a concept, leaving room to argue that
+`docker compose up` counts. It does not. The gate exists because autonomy is unsafe without the
+things production brings and local deployment lacks: **alerting** (ADR 0007 defers it), a
+**tested restore** (§3, still untried), and an environment where an agent's mistake is visible
+without someone watching a terminal.
+
+**Precondition 2 — real budget caps are live.** `cost-control.md` still reads `$TBD` for all three
+scopes, and §14 Q6 is unconfirmed. Phase 1 closed its cost criterion by tracking **agent minutes
+and turns**, which is deliberately not currency — it does not satisfy this precondition.
+
+> **One of the five is already running, by accident.** The **dependency updater** below is
+> Dependabot, and `.github/dependabot.yml` — added in #42 to satisfy the Definition of Done's
+> "dependency scan" — is the kill switch named in its own spec. It triggers weekly, opens PRs and
+> never merges, exactly as specified. Its required guardrail, a *capped number of PRs per run*, was
+> missing from one ecosystem: it opened **37 PRs within minutes, 31 of which would each have broken
+> the build**, before caps and major-version ignores were added in #78. Nothing was merged and no
+> model budget was spent (Dependabot is GitHub's service, not an LLM agent), but the gate's
+> reasoning was demonstrated by the one agent that slipped past it. **This is a conflict between
+> two documents, not only an oversight:** the DoD requires dependency scanning in Phase 1 while
+> this section gates the dependency updater to Phase 2. The resolution: scanning that only reports
+> is Phase 1; a process that autonomously opens PRs is this agent, and it is live under caps. The
+> other four stay off.
+>
+> **Owner decision 2026-11-30: it stays running, as a deliberate and scoped exception to this
+> gate.** Recorded so it is a decision rather than an accident nobody owned. The reasoning: it
+> satisfies the Definition of Done's dependency-scan line, which is a Phase 1 requirement; it
+> cannot merge, so its worst case is noise rather than a bad change; it spends no model budget, so
+> precondition 2 does not bite; and its caps, major-version ignores and per-ecosystem grouping are
+> in place after #78. Kill switch if that changes: delete `.github/dependabot.yml`, or disable
+> Dependabot in Settings → Code security. **This exception covers this agent only** — it sets no
+> precedent for the other four, which stay behind both preconditions.
 
 - [ ] **Scoped tokens + cost caps per autonomous agent**, then enable them one at a time (triage →
       dependency updater → release → incident → stale cleanup). *Done:* each runs within its scope
