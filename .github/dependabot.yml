@@ -16,6 +16,14 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    ignore:
+      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
+      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
+      # someone to merge a migration by clicking a green tick, and buries the patch updates that
+      # actually matter. Patches and minors inside the pinned major still come through, which is
+      # where security fixes live.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # Frontends.
   - package-ecosystem: npm
@@ -24,11 +32,23 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    ignore:
+      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
+      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
+      # someone to merge a migration by clicking a green tick, and buries the patch updates that
+      # actually matter. Patches and minors inside the pinned major still come through, which is
+      # where security fixes live.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The workflows themselves. Action versions are pinned by tag, so this is how they get bumped.
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: weekly }
+    # Deliberately no major ignore: an action major changes the CI runner, not the shipped
+    # product, and is usually worth taking. It needs a cap though — this ecosystem had none, which
+    # is why five arrived at once the moment this file landed.
+    open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
 
   # Base images in the Dockerfiles. ADR 0007 notes these float on moving tags
@@ -40,3 +60,11 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
     labels: ["type:chore", "deps"]
+    ignore:
+      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
+      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
+      # someone to merge a migration by clicking a green tick, and buries the patch updates that
+      # actually matter. Patches and minors inside the pinned major still come through, which is
+      # where security fixes live.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
