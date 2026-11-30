@@ -99,6 +99,15 @@ and turns**, which is deliberately not currency — it does not satisfy this pre
 > this section gates the dependency updater to Phase 2. The resolution: scanning that only reports
 > is Phase 1; a process that autonomously opens PRs is this agent, and it is live under caps. The
 > other four stay off.
+>
+> **Owner decision 2026-11-30: it stays running, as a deliberate and scoped exception to this
+> gate.** Recorded so it is a decision rather than an accident nobody owned. The reasoning: it
+> satisfies the Definition of Done's dependency-scan line, which is a Phase 1 requirement; it
+> cannot merge, so its worst case is noise rather than a bad change; it spends no model budget, so
+> precondition 2 does not bite; and its caps, major-version ignores and per-ecosystem grouping are
+> in place after #78. Kill switch if that changes: delete `.github/dependabot.yml`, or disable
+> Dependabot in Settings → Code security. **This exception covers this agent only** — it sets no
+> precedent for the other four, which stay behind both preconditions.
 
 - [ ] **Scoped tokens + cost caps per autonomous agent**, then enable them one at a time (triage →
       dependency updater → release → incident → stale cleanup). *Done:* each runs within its scope
