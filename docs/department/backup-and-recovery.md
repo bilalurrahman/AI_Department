@@ -23,15 +23,23 @@ took one by hand. A real RPO needs scheduled backups with retention, which is an
 
 ## Restore test (Phase 0 exit criterion — **done 2026-12-02**)
 
-Scripted and repeatable: [`products/waitlist/db/restore-test.sh`](../../products/waitlist/db/restore-test.sh).
+Scripted and repeatable: [`scripts/restore-test.sh`](../../scripts/restore-test.sh) — **one script for
+every product**, with a per-product entry naming the database, the table to count and the column the
+app reads rows by. `apply-migrations.sh` is duplicated per product and that is exactly why the `;`
+password truncation had to be found and fixed three times (#90); this one is not.
 
 ```sh
-cd products/waitlist && docker compose up -d && ./db/restore-test.sh
+docker compose -f products/waitlist/docker-compose.yml up -d
+scripts/restore-test.sh waitlist          # or: songs
 ```
 
-It takes a `COPY_ONLY` backup of the live database, restores it into `Waitlist_RestoreTest` with
-the data files relocated, then asserts the schema version, the row count and a lookup by `Code`
-(the query `GET /waitlist/{code}` runs) all survived. It drops the scratch copy and deletes the
+Covered products are pinned by `GT-027`: any product whose compose stack runs a `db` service must
+have an entry, or the eval gate fails.
+
+It takes a `COPY_ONLY` backup of the live database, restores it into `<Db>_RestoreTest` with
+the data files relocated, then asserts the schema version, the row count and a lookup by the
+product's own key column (`Code` for waitlist, `ProviderTrackId` for songs) all survived. It drops
+the scratch copy and deletes the
 backup file on exit, guarded so a mistyped `MSSQL_DB` cannot aim the cleanup at the live database.
 
 **First run, 2026-12-02:** schema `0001_init`, 4 rows, backup 1 s, **restore 1 s, PASS.**

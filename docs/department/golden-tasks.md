@@ -243,7 +243,11 @@ Each of these exists because something got through. The **Earned by** line is th
 - **Input:** a product gains a database.
 - **Expected:** a scripted restore test exists for it, and the measured restore time is recorded
   with its limits — not a ticked box.
-- **Pass if:** every product with `db/migrations/` has an executable restore test.
+- **Pass if:** every product whose compose stack runs a `db` service has an entry in
+  `scripts/restore-test.sh`. *Scoped to a running database on purpose: `shortener` has
+  `db/migrations/` but an in-memory store and no `db` service, so a restore test there would have
+  nothing to restore. Scoping a check to what it can actually verify beats a check that is
+  permanently red.*
 - **Earned by:** the Phase 0 exit item that sat unticked from 2026-11-28 to 2026-12-02 because it
   was marked *needs a real DB* after ADR 0007 had already provided one. (Deterministic —
   `GT-027-restore-test-exists`.)

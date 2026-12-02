@@ -430,6 +430,29 @@ else
   record "GT-026-compose-ordering" fail "startup ordering:$ord_bad"
 fi
 
+# ---- GT-027-restore-test-exists: a backup nobody has restored is not a backup ----------
+# The Phase 0 exit item sat unticked for four days because it was marked "needs a real DB" after
+# ADR 0007 had already provided one. Any product whose stack runs a database must be covered by
+# scripts/restore-test.sh, which means having an entry in its per-product case block.
+rt="$repo_root/scripts/restore-test.sh"
+restore_bad=""
+if [ ! -x "$rt" ] && [ ! -f "$rt" ]; then
+  restore_bad=" scripts/restore-test.sh missing"
+else
+  while IFS= read -r compose; do
+    [ -z "$compose" ] && continue
+    # Only stacks that actually run a database need one.
+    grep -qE '^[[:space:]]{2}db:' "$compose" || continue
+    name="$(basename "$(dirname "$compose")")"
+    grep -qE "^[[:space:]]*$name\)" "$rt" || restore_bad="$restore_bad $name"
+  done < <(cd "$repo_root" && git ls-files 'products/*/docker-compose.yml' | sed "s|^|$repo_root/|")
+fi
+if [ -z "$restore_bad" ]; then
+  record "GT-027-restore-test-exists" pass "every product with a database has a restore test"
+else
+  record "GT-027-restore-test-exists" fail "no restore test for:$restore_bad"
+fi
+
 # ---- Report ------------------------------------------------------------------
 total=$((pass + fail))
 rate=0

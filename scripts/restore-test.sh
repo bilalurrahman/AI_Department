@@ -1,22 +1,42 @@
 #!/usr/bin/env bash
-# Restore test for the local Waitlist stack — PLAYBOOK section 9.8, Phase 0 exit criterion.
+# Restore test for a product's local SQL Server stack — PLAYBOOK 9.8, Phase 0 exit criterion.
+# Pinned by GT-027 (docs/department/golden-tasks.md); result recorded in
+# docs/department/backup-and-recovery.md.
 #
-#   cd products/waitlist && docker compose up -d && ./db/restore-test.sh
+#   docker compose -f products/<name>/docker-compose.yml up -d
+#   scripts/restore-test.sh <name>
 #
 # Takes a COPY_ONLY backup of the live database, restores it into a scratch copy, checks that the
-# schema version and row count survived, prints the restore time, then removes the copy.
+# schema version, the row count and a lookup by the product's own key column all survived, prints
+# the restore time, then removes the copy.
 #
 # The live database is never touched: this proves the backup is restorable and measures how long
 # restoring takes. It does not rehearse an in-place recovery of a corrupted database.
 # shortcut: scratch-copy restore only, upgrade to a full in-place drill when the data is real
 # (that needs a maintenance window, so it belongs with Azure — see GO-LIVE.md).
 #
-# NOTE for agents: this script contains destructive SQL against the scratch copy only. The
-# department `block-destructive` hook matches that text, so it cannot be written through a Bash
-# heredoc. That is the hook working correctly; do not weaken it to make this file easier to edit.
+# ONE script for every product, not a copy each. apply-migrations.sh is duplicated per product and
+# that is precisely why the ';' password truncation had to be found and fixed three times (#90).
+#
+# NOTE for agents: this contains destructive SQL against the scratch copy only. The department
+# `block-destructive` hook matches that text, so this file cannot be written through a Bash
+# heredoc. That is the hook working correctly; do not weaken it to make editing easier.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+product="${1:-}"
+case "$product" in
+  # product | database default | table to count | column every row must still be found by
+  waitlist) db_default=Waitlist; table=WaitlistEntries; key_col=Code ;;
+  songs)    db_default=Songs;    table=Favourites;      key_col=ProviderTrackId ;;
+  *)
+    echo "usage: $0 <waitlist|songs>" >&2
+    echo "a product with a db service in its compose stack needs an entry here (GT-027)." >&2
+    exit 2
+    ;;
+esac
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo_root/products/$product"
 
 COMPOSE="${COMPOSE:-docker compose}"
 BAK=/var/opt/mssql/data/restore-test.bak
@@ -26,8 +46,8 @@ BAK=/var/opt/mssql/data/restore-test.bak
 from_env() { [ -f .env ] && grep -E "^$1=" .env | head -1 | cut -d= -f2- || true; }
 PASS="${MSSQL_SA_PASSWORD:-$(from_env MSSQL_SA_PASSWORD)}"
 DB="${MSSQL_DB:-$(from_env MSSQL_DB)}"
-DB="${DB:-Waitlist}"
-: "${PASS:?no password — set MSSQL_SA_PASSWORD or create .env from .env.example}"
+DB="${DB:-$db_default}"
+: "${PASS:?no password — set MSSQL_SA_PASSWORD or create products/$product/.env from .env.example}"
 SCRATCH="${DB}_RestoreTest"
 
 # SQLCMDPASSWORD keeps the password out of the process list on the host.
@@ -55,11 +75,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "== restore test: $DB =="
+echo "== restore test: $product / $DB =="
 cleanup
 
 want_version="$(scalar "$DB" "SELECT ISNULL(MAX(Version), '<none>') FROM SchemaVersions;")"
-want_rows="$(scalar "$DB" "SELECT COUNT(*) FROM WaitlistEntries;")"
+want_rows="$(scalar "$DB" "SELECT COUNT(*) FROM $table;")"
 echo "live:     schema=$want_version rows=$want_rows"
 
 echo "backup..."
@@ -77,16 +97,16 @@ sq -Q "RESTORE DATABASE [$SCRATCH] FROM DISK='$BAK' WITH
 restore_secs=$(( $(date +%s) - restore_start ))
 
 got_version="$(scalar "$SCRATCH" "SELECT ISNULL(MAX(Version), '<none>') FROM SchemaVersions;")"
-got_rows="$(scalar "$SCRATCH" "SELECT COUNT(*) FROM WaitlistEntries;")"
+got_rows="$(scalar "$SCRATCH" "SELECT COUNT(*) FROM $table;")"
 echo "restored: schema=$got_version rows=$got_rows"
 
 fail=0
 [ "$got_version" = "$want_version" ] || { echo "FAIL schema version: want $want_version got $got_version"; fail=1; }
 [ "$got_rows" = "$want_rows" ] || { echo "FAIL row count: want $want_rows got $got_rows"; fail=1; }
-# A copy that cannot answer the app's own lookup is not a usable restore: GET /waitlist/{code}
-# reads by Code, so every restored row must still be reachable that way.
-probe="$(scalar "$SCRATCH" "SELECT COUNT(*) FROM WaitlistEntries WHERE Code IS NOT NULL;" || echo ERR)"
-[ "$probe" = "$want_rows" ] || { echo "FAIL lookup by Code: want $want_rows got $probe"; fail=1; }
+# A copy that cannot answer the app's own lookup is not a usable restore: the app reads rows by
+# $key_col, so every restored row must still be reachable that way.
+probe="$(scalar "$SCRATCH" "SELECT COUNT(*) FROM $table WHERE $key_col IS NOT NULL;" || echo ERR)"
+[ "$probe" = "$want_rows" ] || { echo "FAIL lookup by $key_col: want $want_rows got $probe"; fail=1; }
 
 echo
 echo "backup:  ${backup_secs}s"
