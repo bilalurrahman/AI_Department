@@ -86,6 +86,23 @@ public static partial class Stages
         body is null ? "" : QuotedLine().Replace(FencedBlock().Replace(body, "\n"), "\n");
 
     /// <summary>
+    /// The spec number this text names, or null. Quoted material is ignored, as everywhere else.
+    /// </summary>
+    /// <remarks>
+    /// Used by the Pipeline slice as well as this one — a deliberate cross-slice call, so that the
+    /// release notes and the journey view agree about which spec a pull request belongs to. A
+    /// second copy of the regex is how the two views would start disagreeing.
+    /// </remarks>
+    public static int? SpecNumberIn(string text)
+    {
+        foreach (var m in SpecMention().Matches(Unquoted(text)).Cast<Match>())
+        {
+            if (int.TryParse(m.Groups[1].Value, out var n)) return n;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Pull requests that name this item. Best effort by nature, and spec 008 says so: a pull
     /// request that mentions neither its issue nor its spec cannot be linked, and the UI reports
     /// "no pull requests reference this" rather than implying none exist.

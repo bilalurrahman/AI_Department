@@ -30,6 +30,8 @@ authentication of its own. Do not change the bind address.
 | Issues, pull requests, run results | the `gh` CLI |
 | Department checklist and golden-task count | `docs/department/PROGRESS.md`, `golden-tasks.md` |
 | Your own drafts, until you promote them | a SQLite file on this machine |
+| Workflow runs and the eval gate | `gh run list` |
+| Release notes | merged pull requests, grouped by their title |
 
 Each item's journey is **Request → Analyze → Build → Verify → Shipped**, with the evidence for
 every stage shown next to it. Click a row to expand it.
@@ -47,6 +49,31 @@ one-way; **Delete draft** works only before it.
 
 Drafts live in `~/.config/ai-department/dashboard.db`. Set `AI_DEPT_DASHBOARD_DB` to put them
 elsewhere. This is the only thing the dashboard stores, and it stores no status — see below.
+
+## Pipeline and release notes
+
+**Pipeline** lists each workflow with its newest run, how it did across the window, and the branch
+that run was on. The **eval gate** is called out because it is the one check whose failure means
+the department's own rules were broken rather than a product — and its badge names the branch,
+because the newest eval run is often a feature branch and "eval gate: success" on its own reads as
+"green on main".
+
+Two limits, both stated in the page rather than left to be assumed:
+
+- The window is GitHub's most recent 40 runs across every workflow and branch. A workflow missing
+  from the list has no run *inside that window* — not necessarily none ever.
+- These are **workflow** conclusions, not job results. That is the same reason the journey view
+  has no `Deploy` stage.
+
+**Release notes** group every merged pull request by its conventional-commit type: features, fixes
+(`fix` and `perf`), chores (`chore`, `ci`, `docs`, `build`, `refactor`, `test`, `style`, `revert`),
+and a fourth group for titles that follow no convention — shown rather than guessed into one of the
+others, the same rule as an orphan spec. Selecting a product scopes them, matched on **the paths
+the pull request touched, not its `(scope)`**: a scope is a label somebody typed, the paths are
+what changed.
+
+This repository has no git tag and no GitHub release, so there is no boundary to cut notes on. The
+page says so. What you get is everything merged, newest first.
 
 ## No status is stored
 
@@ -73,10 +100,8 @@ handles a token itself — `gh` holds the credential.
 
 ## Not here yet
 
-Spec 008's later slices: the pipeline and release-notes views (slice 3), and the repository and
-links panel (slice 4). There is no `Deploy` stage: what actually deploys anything is the `smoke`
-job inside CI, and `gh run list` reports a workflow's conclusion rather than its jobs — so Deploy
-is folded into Verify until the pipeline view reads job level.
+Spec 008's last slice: the repository and links panel (slice 4). There is no `Deploy` stage — see
+**Pipeline and release notes** above for why.
 
 ## No container
 

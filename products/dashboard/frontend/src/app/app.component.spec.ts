@@ -1,7 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AppComponent } from './app.component';
-import { JourneyItem, JourneyView, ProductsView, DepartmentState } from './dashboard.service';
+import {
+  DepartmentState,
+  JourneyItem,
+  JourneyView,
+  PipelineView,
+  ProductsView,
+  ReleaseNotesView,
+} from './dashboard.service';
 
 function draft(over: Partial<JourneyItem> = {}): JourneyItem {
   return {
@@ -48,6 +55,23 @@ function item(over: Partial<JourneyItem> = {}): JourneyItem {
 }
 
 const emptyProducts: ProductsView = { products: [], orphans: [] };
+const emptyPipeline: PipelineView = {
+  workflows: [],
+  evalGate: null,
+  window: "GitHub's most recent 40 runs",
+  gitHubAvailable: true,
+  gitHubError: null,
+};
+const emptyNotes: ReleaseNotesView = {
+  features: [],
+  fixes: [],
+  chores: [],
+  unlabelled: [],
+  total: 0,
+  boundary: 'This repository has no git tag and no GitHub release.',
+  gitHubAvailable: true,
+  gitHubError: null,
+};
 const emptyDepartment: DepartmentState = {
   counts: { done: 0, partial: 0, todo: 0, total: 0, undated: 0 },
   unfinished: [],
@@ -63,14 +87,33 @@ describe('AppComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  function create(journey: JourneyView, products = emptyProducts, dept = emptyDepartment) {
+  function create(
+    journey: JourneyView,
+    products = emptyProducts,
+    dept = emptyDepartment,
+    pipe = emptyPipeline,
+    notes = emptyNotes,
+  ) {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     http.expectOne('/api/products').flush(products);
     http.expectOne('/api/department').flush(dept);
+    http.expectOne('/api/pipeline').flush(pipe);
+    http.expectOne('/api/release-notes').flush(notes);
     http.expectOne('/api/journey').flush(journey);
     fixture.detectChanges();
     return fixture;
+  }
+
+  /** The five reads a reload makes, in the order the component issues them. */
+  function reload(
+    journey: JourneyView = { items: [], gitHubAvailable: true, gitHubError: null },
+  ) {
+    http.expectOne('/api/products').flush(emptyProducts);
+    http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/pipeline').flush(emptyPipeline);
+    http.expectOne('/api/release-notes').flush(emptyNotes);
+    http.expectOne('/api/journey').flush(journey);
   }
 
   afterEach(() => http.verify());
@@ -140,6 +183,13 @@ describe('AppComponent', () => {
     expect(c.expanded()).toBe('a');
 
     c.select('waitlist');
+
+    // The notes are grouped server-side, so selecting a product re-asks for them scoped to it.
+    // Filtering them in the client would mean keeping a second copy of the server's grouping.
+    const scoped = http.expectOne('/api/release-notes?product=waitlist');
+    expect(scoped.request.urlWithParams).toBe('/api/release-notes?product=waitlist');
+    scoped.flush(emptyNotes);
+
     expect(c.visibleItems().map((i) => i.id)).toEqual(['b']);
     expect(c.expanded()).toBeNull();
   });
@@ -195,9 +245,7 @@ describe('AppComponent', () => {
     post.flush({}, { status: 201, statusText: 'Created' });
 
     // The reload is the point: the stages come from the server, never from here.
-    http.expectOne('/api/products').flush(emptyProducts);
-    http.expectOne('/api/department').flush(emptyDepartment);
-    http.expectOne('/api/journey').flush({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+    reload({ items: [draft()], gitHubAvailable: true, gitHubError: null });
     fixture.detectChanges();
 
     expect(c.formOpen()).toBeFalse();
@@ -235,9 +283,7 @@ describe('AppComponent', () => {
       skippedLabels: ['product:songs', 'type:bug'],
     });
 
-    http.expectOne('/api/products').flush(emptyProducts);
-    http.expectOne('/api/department').flush(emptyDepartment);
-    http.expectOne('/api/journey').flush({ items: [], gitHubAvailable: true, gitHubError: null });
+    reload();
     fixture.detectChanges();
 
     expect(c.promoteNote()).toContain('product:songs');
@@ -267,11 +313,122 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.busyDraft()).toBeNull();
   });
 
+  // ---- slice 3: the pipeline and the release notes ---------------------------------------
+
+  // A run that has not finished is its own state. Rendering it as an unknown result reads like a
+  // problem, which is the opposite of what is happening.
+  it('shows a running workflow as running, not as an unknown result', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    expect(c.runStateLabel({ result: null, running: true })).toBe('running');
+    expect(c.runStateClass({ result: null, running: true })).toBe('warn');
+    expect(c.runStateLabel({ result: 'success', running: false })).toBe('success');
+    expect(c.runStateClass({ result: 'failure', running: false })).toBe('bad');
+    expect(c.runStateLabel({ result: null, running: false })).toBe('no result');
+  });
+
+  it('renders the run window and the eval gate rather than summarising them', () => {
+    const fixture = create(
+      { items: [], gitHubAvailable: true, gitHubError: null },
+      emptyProducts,
+      emptyDepartment,
+      {
+        ...emptyPipeline,
+        workflows: [
+          {
+            name: 'CI',
+            latest: {
+              workflow: 'CI',
+              result: 'failure',
+              running: false,
+              branch: 'main',
+              sha: 'a1',
+              title: 'feat: x',
+              url: 'https://example.test/run',
+              createdAt: null,
+            },
+            recent: [],
+            passed: 3,
+            failed: 1,
+            running: 0,
+          },
+        ],
+        evalGate: {
+          workflow: 'Evals (golden tasks)',
+          result: 'success',
+          running: false,
+          branch: 'main',
+          sha: 'a1',
+          title: 'feat: x',
+          url: null,
+          createdAt: null,
+        },
+      },
+    );
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    // The branch is part of the claim: "success" alone would read as "green on main".
+    expect(text).toContain('eval gate: success');
+    expect(text).toContain('on main');
+    expect(text).toContain("GitHub's most recent 40 runs");
+    expect(text).toContain('3 passed');
+  });
+
+  it('says the eval gate has no recent run rather than leaving it blank', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('eval gate: no recent run');
+    expect(fixture.componentInstance.pipeline()!.evalGate).toBeNull();
+  });
+
+  it('groups the notes and shows an unconventional title rather than guessing it', () => {
+    const entry = {
+      number: 94,
+      title: 'Bump the all group with 5 updates',
+      subject: 'Bump the all group with 5 updates',
+      scope: null,
+      kind: 'Unlabelled' as const,
+      url: 'https://example.test/94',
+      mergedAt: null,
+      products: ['example-app'],
+      specNumber: null,
+      runResult: null,
+    };
+    const fixture = create(
+      { items: [], gitHubAvailable: true, gitHubError: null },
+      emptyProducts,
+      emptyDepartment,
+      emptyPipeline,
+      { ...emptyNotes, unlabelled: [entry], total: 1 },
+    );
+    const c = fixture.componentInstance;
+
+    const groups = c.noteGroups().filter((g) => g.entries.length > 0);
+    expect(groups.length).toBe(1);
+    expect(groups[0].label).toContain('not guessed');
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Bump the all group with 5 updates');
+    // Null is "no run in the window", not a failure. Same rule as the journey view.
+    expect(text).toContain('no run found');
+  });
+
+  it('says why these notes are not a release', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('no git tag');
+  });
+
   it('tells the owner how to start the API when it is not running', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     http.expectOne('/api/products').error(new ProgressEvent('error'), { status: 0 });
     http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/pipeline').flush(emptyPipeline);
+    http.expectOne('/api/release-notes').flush(emptyNotes);
     http.expectOne('/api/journey').error(new ProgressEvent('error'), { status: 0 });
     fixture.detectChanges();
 

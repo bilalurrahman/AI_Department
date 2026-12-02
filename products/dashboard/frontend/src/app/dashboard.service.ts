@@ -114,6 +114,66 @@ export interface JourneyView {
   gitHubError: string | null;
 }
 
+/** One workflow run. `result` is null while it has not finished — never an empty string. */
+export interface RunRef {
+  workflow: string;
+  result: string | null;
+  running: boolean;
+  branch: string | null;
+  sha: string | null;
+  title: string | null;
+  url: string | null;
+  createdAt: string | null;
+}
+
+export interface WorkflowState {
+  name: string;
+  latest: RunRef;
+  recent: RunRef[];
+  passed: number;
+  failed: number;
+  running: number;
+}
+
+export interface PipelineView {
+  workflows: WorkflowState[];
+  /** The workflow that blocks regressions. Null when no run of it is in the window. */
+  evalGate: RunRef | null;
+  /** What the run list can and cannot see, in words. Rendered, not summarised. */
+  window: string;
+  gitHubAvailable: boolean;
+  gitHubError: string | null;
+}
+
+export type ChangeKind = 'Feature' | 'Fix' | 'Chore' | 'Unlabelled';
+
+export interface ReleaseEntry {
+  number: number;
+  title: string;
+  subject: string;
+  scope: string | null;
+  kind: ChangeKind;
+  url: string | null;
+  mergedAt: string | null;
+  products: string[];
+  specNumber: number | null;
+  /** Null for "no run in the window", never "failed". */
+  runResult: string | null;
+}
+
+export interface ReleaseNotesView {
+  features: ReleaseEntry[];
+  fixes: ReleaseEntry[];
+  chores: ReleaseEntry[];
+  /** Titles that follow no convention. Shown, never guessed into another group. */
+  unlabelled: ReleaseEntry[];
+  total: number;
+  /** Why this is not "a release". Rendered. */
+  boundary: string;
+  gitHubAvailable: boolean;
+  gitHubError: string | null;
+}
+
 export interface ProgressCounts {
   done: number;
   partial: number;
@@ -156,6 +216,15 @@ export class DashboardService {
 
   department(): Observable<DepartmentState> {
     return this.http.get<DepartmentState>('/api/department');
+  }
+
+  pipeline(): Observable<PipelineView> {
+    return this.http.get<PipelineView>('/api/pipeline');
+  }
+
+  releaseNotes(product?: string): Observable<ReleaseNotesView> {
+    const query = product ? `?product=${encodeURIComponent(product)}` : '';
+    return this.http.get<ReleaseNotesView>(`/api/release-notes${query}`);
   }
 
   createDraft(input: NewDraft): Observable<Draft> {

@@ -6,7 +6,10 @@ import {
   DepartmentState,
   JourneyItem,
   JourneyView,
+  PipelineView,
   ProductsView,
+  ReleaseEntry,
+  ReleaseNotesView,
   STAGE_ORDER,
   StageName,
 } from './dashboard.service';
@@ -26,6 +29,8 @@ export class AppComponent {
   readonly products = signal<ProductsView | null>(null);
   readonly journey = signal<JourneyView | null>(null);
   readonly department = signal<DepartmentState | null>(null);
+  readonly pipeline = signal<PipelineView | null>(null);
+  readonly notes = signal<ReleaseNotesView | null>(null);
 
   /** Null means every product. */
   readonly selected = signal<string | null>(null);
@@ -62,6 +67,16 @@ export class AppComponent {
     });
     this.api.department().subscribe({
       next: (v) => this.department.set(v),
+      error: (e) => this.loadError.set(this.describe(e)),
+    });
+    this.api.pipeline().subscribe({
+      next: (v) => this.pipeline.set(v),
+      error: (e) => this.loadError.set(this.describe(e)),
+    });
+    // Scoped to the selected product, so switching tabs reloads these rather than filtering a
+    // list the client would then have to keep in step with the server's grouping.
+    this.api.releaseNotes(this.selected() ?? undefined).subscribe({
+      next: (v) => this.notes.set(v),
       error: (e) => this.loadError.set(this.describe(e)),
     });
     this.api.journey().subscribe({
@@ -178,6 +193,34 @@ export class AppComponent {
   select(product: string | null): void {
     this.selected.set(product);
     this.expanded.set(null);
+    // The notes are grouped server-side for one product, so they have to be asked for again.
+    this.api.releaseNotes(product ?? undefined).subscribe({
+      next: (v) => this.notes.set(v),
+      error: (e) => this.loadError.set(this.describe(e)),
+    });
+  }
+
+  /** The four groups in a fixed order, empty ones dropped by the template. */
+  readonly noteGroups = computed<{ label: string; entries: ReleaseEntry[] }[]>(() => {
+    const n = this.notes();
+    if (!n) return [];
+    return [
+      { label: 'Features', entries: n.features },
+      { label: 'Fixes', entries: n.fixes },
+      { label: 'Chores and housekeeping', entries: n.chores },
+      { label: 'No conventional type — shown, not guessed', entries: n.unlabelled },
+    ];
+  });
+
+  /** A finished run's class. `running` is its own state, not an unknown result. */
+  runStateClass(run: { result: string | null; running: boolean }): string {
+    if (run.running) return 'warn';
+    return this.runClass(run.result);
+  }
+
+  runStateLabel(run: { result: string | null; running: boolean }): string {
+    if (run.running) return 'running';
+    return run.result ?? 'no result';
   }
 
   toggle(id: string): void {

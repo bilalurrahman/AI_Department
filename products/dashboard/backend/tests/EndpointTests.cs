@@ -301,4 +301,73 @@ public sealed class EndpointTests : IDisposable
         // mergeCommit is what lets a run conclusion attach to a real commit instead of a guess.
         Assert.Contains(_gh.Calls, c => c[0] == "pr" && c.Any(a => a.Contains("mergeCommit")));
     }
+
+    // ---- slice 3: the pipeline and the release notes ---------------------------------------
+
+    [Fact]
+    public async Task Pipeline_groups_the_runs_and_names_the_eval_gate()
+    {
+        _gh.Responses["run"] = """
+        [{"workflowName":"CI","conclusion":"failure","status":"completed","headSha":"a1",
+          "event":"push","url":"https://example.invalid/1","createdAt":"2026-12-02T10:00:00Z",
+          "headBranch":"main","displayTitle":"feat: x"},
+         {"workflowName":"Evals (golden tasks)","conclusion":"success","status":"completed",
+          "headSha":"a1","event":"push","url":"https://example.invalid/2",
+          "createdAt":"2026-12-02T09:00:00Z","headBranch":"main","displayTitle":"feat: x"}]
+        """;
+        using var app = App();
+
+        var json = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/pipeline");
+
+        Assert.Equal(2, json.GetProperty("workflows").GetArrayLength());
+        Assert.Equal("success", json.GetProperty("evalGate").GetProperty("result").GetString());
+        Assert.True(json.GetProperty("gitHubAvailable").GetBoolean());
+        // The window is stated, not implied: a workflow absent from the list has no recent run.
+        Assert.Contains("40 runs", json.GetProperty("window").GetString());
+    }
+
+    [Fact]
+    public async Task Pipeline_says_github_is_unreachable_rather_than_reporting_no_runs()
+    {
+        using var app = App(new FakeGh(available: false));
+
+        var json = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/pipeline");
+
+        Assert.False(json.GetProperty("gitHubAvailable").GetBoolean());
+        Assert.Equal(0, json.GetProperty("workflows").GetArrayLength());
+        Assert.False(string.IsNullOrEmpty(json.GetProperty("gitHubError").GetString()));
+    }
+
+    [Fact]
+    public async Task Release_notes_group_merged_pull_requests()
+    {
+        _gh.Responses["pr"] = """
+        [{"number":28,"title":"feat(songs): the Angular UI","state":"MERGED","body":"spec 006",
+          "url":"https://example.invalid/28","mergedAt":"2026-12-01T10:00:00Z",
+          "createdAt":"2026-11-30T10:00:00Z",
+          "files":[{"path":"products/songs/frontend/src/x.ts"}],"mergeCommit":{"oid":"a1"}},
+         {"number":31,"title":"fix(waitlist): SQL test integrity","state":"MERGED","body":"",
+          "url":"https://example.invalid/31","mergedAt":"2026-12-01T11:00:00Z",
+          "createdAt":"2026-11-30T10:00:00Z",
+          "files":[{"path":"products/waitlist/backend/tests/x.cs"}],"mergeCommit":{"oid":"a2"}},
+         {"number":40,"title":"feat(songs): still open","state":"OPEN","body":"",
+          "url":"https://example.invalid/40","mergedAt":null,
+          "createdAt":"2026-12-02T10:00:00Z","files":[],"mergeCommit":null}]
+        """;
+        using var app = App();
+        var client = app.CreateClient();
+
+        var all = await client.GetFromJsonAsync<JsonElement>("/api/release-notes");
+
+        Assert.Equal(2, all.GetProperty("total").GetInt32());
+        Assert.Equal(1, all.GetProperty("features").GetArrayLength());
+        Assert.Equal(1, all.GetProperty("fixes").GetArrayLength());
+        Assert.Equal(6, all.GetProperty("features")[0].GetProperty("specNumber").GetInt32());
+        Assert.Contains("no git tag", all.GetProperty("boundary").GetString());
+
+        // Scoped by the paths the pull request touched, not by its `(scope)`.
+        var songs = await client.GetFromJsonAsync<JsonElement>("/api/release-notes?product=songs");
+        Assert.Equal(1, songs.GetProperty("total").GetInt32());
+        Assert.Equal(0, songs.GetProperty("fixes").GetArrayLength());
+    }
 }
