@@ -76,6 +76,11 @@ Versions pinned in csproj/package.json.
 - **Never create a GitHub label.** Promote applies only labels that already exist and reports the
   rest in `SkippedLabels`, which the UI shows. Creating them would let a typo in a product name
   silently add a label to the repository.
+- **Switching views fetches nothing.** The four views are a switch over data the first load
+  already fetched, so a click costs nothing and cannot shell out to `gh` again. The two banners —
+  the load error and "could not reach GitHub" — sit outside the switch, because they are true of
+  every view and a warning only one view shows is a warning the owner misses.
+  `shows_one_view_at_a_time_without_re_fetching_anything` pins both halves.
 - **Never store a status.** Spec 008's first requirement: every state is *derived* from an issue, a
   spec header, a pull request or a workflow run. A status column of our own would be the
   ticked-box-that-is-false defect with a UI on top, which is the thing this exists to prevent. The

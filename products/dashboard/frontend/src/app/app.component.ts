@@ -17,6 +17,13 @@ import {
   StageName,
 } from './dashboard.service';
 
+/**
+ * The main area shows one view at a time. Every view's data is already loaded, so switching is
+ * free and nothing re-fetches — the sections used to be stacked on one page, which is accurate
+ * but unreadable once there is more than a handful of each.
+ */
+export type ViewName = 'work' | 'pipeline' | 'releases' | 'department';
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -28,6 +35,14 @@ export class AppComponent {
   private readonly api = inject(DashboardService);
 
   readonly stageOrder = STAGE_ORDER;
+
+  readonly view = signal<ViewName>('work');
+  readonly views: { id: ViewName; label: string }[] = [
+    { id: 'work', label: 'Work' },
+    { id: 'pipeline', label: 'Pipeline' },
+    { id: 'releases', label: 'Releases' },
+    { id: 'department', label: 'Department' },
+  ];
 
   readonly products = signal<ProductsView | null>(null);
   readonly journey = signal<JourneyView | null>(null);
@@ -109,6 +124,22 @@ export class AppComponent {
 
   readonly unfinishedCount = computed(
     () => this.visibleItems().filter((i) => i.furthest !== 'Shipped').length,
+  );
+
+  /**
+   * Unfinished items per product, for the rail. A count of nothing is left blank rather than
+   * shown as `0`: a column of zeroes reads as a broken fetch, and the empty state says it better.
+   */
+  readonly openByProduct = computed<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const i of this.journey()?.items ?? []) {
+      if (i.furthest !== 'Shipped') counts[i.product] = (counts[i.product] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  readonly totalUnfinished = computed(
+    () => (this.journey()?.items ?? []).filter((i) => i.furthest !== 'Shipped').length,
   );
 
   openForm(): void {

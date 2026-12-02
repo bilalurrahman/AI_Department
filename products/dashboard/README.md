@@ -34,6 +34,17 @@ authentication of its own. Do not change the bind address.
 | A product's hard rules | that product's `CLAUDE.md` |
 | Release notes | merged pull requests, grouped by their title |
 
+## The layout
+
+A rail on the left lists the products; the main area shows **one view at a time** — Work,
+Pipeline, Releases, Department — switched from the tabs under the title. Everything is loaded on
+the first read, so switching views fetches nothing and costs nothing; the product you pick in the
+rail scopes Work and Releases, and is ignored by Pipeline and Department, which are the
+repository's and not a product's.
+
+The number beside a product is its **unfinished** items. A product with none shows no number
+rather than a `0`, which reads as a failed fetch.
+
 Each item's journey is **Request → Analyze → Build → Verify → Shipped**, with the evidence for
 every stage shown next to it. Click a row to expand it.
 

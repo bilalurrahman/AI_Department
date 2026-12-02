@@ -1,6 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { AppComponent } from './app.component';
+import { AppComponent, ViewName } from './app.component';
 import {
   DepartmentState,
   EvalRun,
@@ -140,6 +140,16 @@ describe('AppComponent', () => {
     http.expectOne('/api/pipeline').flush(emptyPipeline);
     http.expectOne('/api/release-notes').flush(emptyNotes);
     http.expectOne('/api/journey').flush(journey);
+  }
+
+  /**
+   * Opens a view in the main area. The sections are no longer stacked on one page, so a test
+   * about the pipeline or the release notes opens that view first — the same click the owner
+   * makes. Nothing is re-fetched: every view's data is already loaded.
+   */
+  function show(fixture: ComponentFixture<AppComponent>, view: ViewName) {
+    fixture.componentInstance.view.set(view);
+    fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
@@ -397,6 +407,7 @@ describe('AppComponent', () => {
       },
     );
 
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     // The branch is part of the claim: "success" alone would read as "green on main".
     expect(text).toContain('eval gate: success');
@@ -408,6 +419,7 @@ describe('AppComponent', () => {
   it('says the eval gate has no recent run rather than leaving it blank', () => {
     const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
 
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('eval gate: no recent run');
     expect(fixture.componentInstance.pipeline()!.evalGate).toBeNull();
@@ -439,6 +451,7 @@ describe('AppComponent', () => {
     expect(groups.length).toBe(1);
     expect(groups[0].label).toContain('not guessed');
 
+    show(fixture, 'releases');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Bump the all group with 5 updates');
     // Null is "no run in the window", not a failure. Same rule as the journey view.
@@ -448,6 +461,7 @@ describe('AppComponent', () => {
   it('says why these notes are not a release', () => {
     const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
 
+    show(fixture, 'releases');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('no git tag');
   });
@@ -509,6 +523,7 @@ describe('AppComponent', () => {
     // http.verify() in afterEach asserts no /api/evals/run was issued.
 
     // Measured at 2m40s. A button that said nothing would leave a spinner to explain it.
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('~3 min');
   });
@@ -536,6 +551,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     expect(c.evalFailures().map((t) => t.task)).toEqual(['GT-024-spec-status']);
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('31 of 32 passed (96%)');
     expect(text).toContain('009 has no Status:');
@@ -559,10 +575,44 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     expect(c.evals()!.ran).toBeFalse();
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('could not be run');
     expect(text).toContain('bash was not found');
     expect(c.evalsRunning()).toBeFalse();
+  });
+
+  // The views are a switch over data that is already loaded, not five separate pages. Worth
+  // pinning both halves: that the other view's content really is out of the document (otherwise
+  // the split is decorative), and that opening one issues no request (otherwise every click
+  // would re-shell out to `gh`).
+  it('shows one view at a time without re-fetching anything', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const read = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(read()).not.toContain('eval gate');
+
+    show(fixture, 'pipeline');
+    expect(read()).toContain('eval gate');
+    expect(read()).not.toContain('Add a task or bug');
+    // http.verify() in afterEach fails if switching asked the server for anything.
+  });
+
+  // A product with nothing open shows no number at all. A column of zeroes reads as a broken
+  // fetch, and shipped work is not what the count is for.
+  it('counts only unfinished items against each product', () => {
+    const fixture = create({
+      items: [
+        item({ id: 'a', product: 'songs', furthest: 'Build' }),
+        item({ id: 'b', product: 'songs', furthest: 'Shipped' }),
+        item({ id: 'c', product: 'waitlist', furthest: 'Shipped' }),
+      ],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+
+    expect(fixture.componentInstance.openByProduct()).toEqual({ songs: 1 });
+    expect(fixture.componentInstance.totalUnfinished()).toBe(1);
   });
 
   it('tells the owner how to start the API when it is not running', () => {
