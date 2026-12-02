@@ -1,3 +1,4 @@
+using Dashboard.Features.Drafts;
 using Dashboard.Features.Journey;
 using Dashboard.Features.Products;
 using Dashboard.Infrastructure;
@@ -34,6 +35,7 @@ builder.Services.AddSingleton<GitHubReader>();
 
 builder.Services.AddProducts();
 builder.Services.AddJourney();
+builder.Services.AddDrafts(builder.Configuration);
 
 var app = builder.Build();
 
@@ -46,6 +48,7 @@ app.MapGet("/health", () => Results.Content("{\"status\":\"ok\"}", "application/
 
 app.MapProducts();
 app.MapJourney();
+app.MapDrafts();
 
 app.Run();
 

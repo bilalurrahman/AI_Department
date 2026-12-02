@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import {
   DashboardService,
   DepartmentState,
@@ -13,7 +14,7 @@ import {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })
@@ -31,6 +32,19 @@ export class AppComponent {
   readonly expanded = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly loading = signal(true);
+
+  // ---- the add-item form -----------------------------------------------------------------
+  readonly formOpen = signal(false);
+  readonly formTitle = signal('');
+  readonly formBody = signal('');
+  readonly formProduct = signal('');
+  readonly formKind = signal('feature');
+  readonly formError = signal<string | null>(null);
+  readonly saving = signal(false);
+
+  /** Set after a promote, so the owner sees which labels the repository does not have. */
+  readonly promoteNote = signal<string | null>(null);
+  readonly busyDraft = signal<number | null>(null);
 
   constructor() {
     this.load();
@@ -75,6 +89,91 @@ export class AppComponent {
   readonly unfinishedCount = computed(
     () => this.visibleItems().filter((i) => i.furthest !== 'Shipped').length,
   );
+
+  openForm(): void {
+    this.formOpen.set(true);
+    this.formError.set(null);
+    // Pre-fill from the tab the owner is looking at; they asked for "a task against this product".
+    this.formProduct.set(this.selected() ?? this.products()?.products?.[0]?.name ?? '');
+  }
+
+  closeForm(): void {
+    this.formOpen.set(false);
+    this.formError.set(null);
+  }
+
+  submitDraft(): void {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.formError.set(null);
+
+    this.api
+      .createDraft({
+        title: this.formTitle(),
+        body: this.formBody(),
+        product: this.formProduct(),
+        kind: this.formKind(),
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.formOpen.set(false);
+          this.formTitle.set('');
+          this.formBody.set('');
+          // Reload rather than splice the new draft in: the journey view derives its stages
+          // server-side, and inventing them here is how a UI starts disagreeing with the data.
+          this.load();
+        },
+        error: (e) => {
+          this.saving.set(false);
+          this.formError.set(this.apiError(e));
+        },
+      });
+  }
+
+  promote(item: JourneyItem): void {
+    if (item.draftId === null || this.busyDraft() !== null) return;
+    this.busyDraft.set(item.draftId);
+    this.promoteNote.set(null);
+
+    this.api.promoteDraft(item.draftId).subscribe({
+      next: (result) => {
+        this.busyDraft.set(null);
+        if (!result.ok) {
+          this.promoteNote.set(result.error ?? 'The draft could not be promoted.');
+          return;
+        }
+        if (result.skippedLabels.length > 0) {
+          this.promoteNote.set(
+            `Issue #${result.issueNumber} created. These labels do not exist on the repository and ` +
+              `were not applied: ${result.skippedLabels.join(', ')}.`,
+          );
+        }
+        this.load();
+      },
+      error: (e) => {
+        this.busyDraft.set(null);
+        this.promoteNote.set(this.apiError(e));
+      },
+    });
+  }
+
+  deleteDraft(item: JourneyItem): void {
+    if (item.draftId === null || this.busyDraft() !== null) return;
+    this.busyDraft.set(item.draftId);
+    this.promoteNote.set(null);
+
+    this.api.deleteDraft(item.draftId).subscribe({
+      next: () => {
+        this.busyDraft.set(null);
+        this.load();
+      },
+      error: (e) => {
+        this.busyDraft.set(null);
+        this.promoteNote.set(this.apiError(e));
+      },
+    });
+  }
 
   select(product: string | null): void {
     this.selected.set(product);
@@ -126,6 +225,12 @@ export class AppComponent {
   /** `null` is "no run found", never "failed". The run list is capped, so old merges have none. */
   runLabel(conclusion: string | null): string {
     return conclusion ?? 'no run found';
+  }
+
+  /** The server's own reason, where it sent one. It names the field that was wrong. */
+  private apiError(error: unknown): string {
+    const e = error as { error?: { error?: string } };
+    return e?.error?.error ?? this.describe(error);
   }
 
   private describe(error: unknown): string {

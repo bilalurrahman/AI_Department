@@ -38,6 +38,23 @@ describe('DashboardService', () => {
     request.flush({ products: [], orphans: [] });
   });
 
+  it('posts a new draft and promotes by id', () => {
+    service.createDraft({ title: 't', body: 'b', product: 'songs', kind: 'bug' }).subscribe();
+    const post = http.expectOne('/api/drafts');
+    expect(post.request.method).toBe('POST');
+    post.flush({});
+
+    service.promoteDraft(7).subscribe();
+    const promote = http.expectOne('/api/drafts/7/promote');
+    expect(promote.request.method).toBe('POST');
+    promote.flush({ ok: true, draft: null, issueNumber: 1, error: null, skippedLabels: [] });
+
+    service.deleteDraft(7).subscribe();
+    const remove = http.expectOne('/api/drafts/7');
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(null);
+  });
+
   // The order is the pipeline. The component derives "reached" from an index into it, so a
   // reordering here would silently change every item's rendered state.
   it('keeps the stage order the component indexes into', () => {

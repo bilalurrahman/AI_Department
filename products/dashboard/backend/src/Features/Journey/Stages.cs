@@ -36,7 +36,12 @@ public sealed record StageState(Stage Stage, bool Reached, string Evidence, stri
 
 public sealed record PullRef(int Number, string Title, string? Url, bool Merged, string? RunConclusion);
 
-/// <param name="Source">`issue`, `spec` — where this item was found. A draft is slice 2.</param>
+/// <param name="Source">`draft`, `issue` or `spec` — where this item was found.</param>
+/// <param name="DraftId">
+/// Set only for an un-promoted draft, and it is what the UI needs to promote or delete one. A
+/// promoted draft is never an item of source `draft`: it arrives as its issue instead, because
+/// GitHub owns the text from the moment promotion succeeds.
+/// </param>
 public sealed record JourneyItem(
     string Id,
     string Source,
@@ -46,7 +51,8 @@ public sealed record JourneyItem(
     Spec? Spec,
     IReadOnlyList<PullRef> Pulls,
     Stage Furthest,
-    IReadOnlyList<StageState> Stages);
+    IReadOnlyList<StageState> Stages,
+    long? DraftId = null);
 
 public static partial class Stages
 {
@@ -129,6 +135,25 @@ public static partial class Stages
         if (matching.Any(r => r.Conclusion is null or "" || r.Status is "in_progress" or "queued")) return "pending";
         return matching.All(r => r.Conclusion == "success") ? "success" : "mixed";
     }
+
+    /// <summary>
+    /// A draft's stages. Request only, and every later stage explicitly not reached.
+    /// </summary>
+    /// <remarks>
+    /// A draft has no issue, no spec, no pull request and no run, so there is nothing to derive:
+    /// it cannot reach a later stage and the UI must never let it look as though it had. Spec 008
+    /// requires the `DRAFT — not on GitHub` badge for the same reason.
+    /// </remarks>
+    public static IReadOnlyList<StageState> DraftStages(string kind) =>
+    [
+        new(Stage.Request, true, $"draft ({kind}) — not on GitHub yet",
+            "Only you can see this. Promote it to create a GitHub issue; nothing else in the "
+            + "process can pick it up until you do."),
+        new(Stage.Analyze, false, "no spec — promote this first"),
+        new(Stage.Build, false, "not on GitHub"),
+        new(Stage.Verify, false, "not on GitHub"),
+        new(Stage.Shipped, false, "not on GitHub"),
+    ];
 
     public static IReadOnlyList<StageState> Derive(
         int? issueNumber, Spec? spec, IReadOnlyList<PullRef> pulls, bool githubAvailable)

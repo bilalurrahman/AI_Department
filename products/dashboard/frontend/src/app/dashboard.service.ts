@@ -57,9 +57,42 @@ export interface PullRef {
   runConclusion: string | null;
 }
 
+export type DraftKind = 'Feature' | 'Bug' | 'Chore';
+
+/** A request written down locally and not yet on GitHub. */
+export interface Draft {
+  id: number;
+  title: string;
+  body: string;
+  product: string;
+  kind: DraftKind;
+  createdAt: string;
+  /** Set once promoted. From then on GitHub owns the text, not this row. */
+  issueNumber: number | null;
+  promotedAt: string | null;
+  promoted: boolean;
+}
+
+/** What the owner typed. The API validates it and returns the reason on refusal. */
+export interface NewDraft {
+  title: string;
+  body: string;
+  product: string;
+  kind: string;
+}
+
+export interface PromoteResult {
+  ok: boolean;
+  draft: Draft | null;
+  issueNumber: number | null;
+  error: string | null;
+  /** Labels that do not exist on the repository. Reported, never created. */
+  skippedLabels: string[];
+}
+
 export interface JourneyItem {
   id: string;
-  source: 'issue' | 'spec';
+  source: 'draft' | 'issue' | 'spec';
   issueNumber: number | null;
   title: string;
   product: string;
@@ -67,6 +100,8 @@ export interface JourneyItem {
   pulls: PullRef[];
   furthest: StageName;
   stages: StageState[];
+  /** Set only for an un-promoted draft; it is what promote and delete need. */
+  draftId: number | null;
 }
 
 export interface JourneyView {
@@ -121,5 +156,18 @@ export class DashboardService {
 
   department(): Observable<DepartmentState> {
     return this.http.get<DepartmentState>('/api/department');
+  }
+
+  createDraft(input: NewDraft): Observable<Draft> {
+    return this.http.post<Draft>('/api/drafts', input);
+  }
+
+  /** Creates the GitHub issue. Not idempotent — the server's guard is what makes a retry safe. */
+  promoteDraft(id: number): Observable<PromoteResult> {
+    return this.http.post<PromoteResult>(`/api/drafts/${id}/promote`, {});
+  }
+
+  deleteDraft(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/drafts/${id}`);
   }
 }

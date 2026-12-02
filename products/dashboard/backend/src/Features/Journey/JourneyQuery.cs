@@ -1,3 +1,4 @@
+using Dashboard.Features.Drafts;
 using Dashboard.Features.Products;
 using Dashboard.Infrastructure;
 
@@ -11,7 +12,7 @@ public sealed record JourneyView(
 /// <summary>Query: every item of work with its derived stage. Optionally one product only.</summary>
 public sealed record ListJourney(string? Product = null);
 
-public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github)
+public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, DraftStore drafts)
 {
     public async Task<JourneyView> Handle(ListJourney query, CancellationToken ct = default)
     {
@@ -21,6 +22,24 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github)
 
         var items = new List<JourneyItem>();
         var claimed = new HashSet<string>();
+
+        // Drafts first: they are the newest thing the owner wrote and the only items they can act
+        // on from here. A promoted draft is skipped — GitHub owns it from then on, so it arrives
+        // below as an issue instead and cannot appear twice with two titles.
+        foreach (var draft in drafts.All().Where(d => !d.Promoted))
+        {
+            items.Add(new JourneyItem(
+                Id: $"draft-{draft.Id}",
+                Source: "draft",
+                IssueNumber: null,
+                Title: draft.Title,
+                Product: draft.Product,
+                Spec: null,
+                Pulls: [],
+                Furthest: Stage.Request,
+                Stages: Stages.DraftStages(draft.Kind.ToString().ToLowerInvariant()),
+                DraftId: draft.Id));
+        }
 
         // An issue is the start of a journey, so issues come first and a spec that names one is
         // attached to it rather than listed again.
