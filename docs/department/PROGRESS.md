@@ -43,13 +43,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **GATE** owner approval
 ### Observability and recovery
 
 - [~] Logs, metrics, error tracking wired into the template — config stubs — `docs/department/observability.md` — 2026-11-28
-- [x] Backups and a tested restore (record restore time) — plan written, restore test **TODO** — `docs/department/backup-and-recovery.md` — 2026-11-28
+- [x] Backups and a tested restore (record restore time) — plan written 2026-11-28; **restore test scripted and run 2026-12-02** — `products/waitlist/db/restore-test.sh`, result in `docs/department/backup-and-recovery.md`. Backup 1 s, **restore 1 s** (schema `0001_init`, 4 rows), verified by mutation. *RPO stays unmeasured and is unbounded locally: nothing schedules a backup, so maximum data loss is everything since the operator last took one by hand. Scheduled backups with retention are an Azure item.*
 - [x] Runbook template and incident severity levels (section 9.6) — `docs/runbooks/template.md`, `docs/department/incident-management.md` — 2026-11-28
 
 ### Exit criteria (verify before declaring Phase 0 done)
 
 - [x] A trivial change goes PR → **deployed** fully through CI, with one owner command to deploy — reworded 2026-11-30 for a local deployment target ([ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md)). CI builds both products' images on every PR; `docker compose up` deploys. *"No manual steps" is not achievable against a local target — a GitHub-hosted runner cannot reach a developer machine — so the criterion now states the one step instead of pretending it is absent. Full automation returns with Azure (`GO-LIVE.md` §2).*
-- [ ] A restore test has been done and the restore time recorded *(owner action, needs a real DB)*
+- [x] A restore test has been done and the restore time recorded — 2026-12-02, against the local SQL Server container that [ADR 0007](../adr/0007-local-container-stack-is-the-deployment-target.md) made the deployment target. `products/waitlist/db/restore-test.sh`, **restore 1 s**. *It needed "a real DB" only for as long as the deployment target was undecided; the container is the real DB now. The figure is the mechanism, not a duration at any real data size, and RPO remains unbounded — both stated in `backup-and-recovery.md` rather than hidden behind this tick.*
 - [ ] The owner can explain every gate
 
 > **Scaffold note:** items marked `[~]` or with *(owner action)* are written as docs/stubs in this
