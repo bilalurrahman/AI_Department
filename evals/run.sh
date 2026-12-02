@@ -454,7 +454,11 @@ else
   done < <(cd "$repo_root" && git ls-files 'products/*/docker-compose.yml' | sed "s|^|$repo_root/|")
 fi
 if [ -z "$restore_bad" ]; then
-  record "GT-027-restore-test-exists" pass "every product with a database has a restore test"
+  # Scoped to compose stacks on purpose, and the detail says so rather than claiming more. The
+  # dashboard added a local SQLite file in slice 2 of spec 008 and has no restore test: it holds
+  # only un-promoted drafts on one machine, so a restore drill would be theatre. A product
+  # database reached by a stack is the case this guards.
+  record "GT-027-restore-test-exists" pass "every compose stack running a db has a restore test"
 else
   record "GT-027-restore-test-exists" fail "no restore test for:$restore_bad"
 fi

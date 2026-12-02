@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dashboard.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -74,16 +75,26 @@ public sealed class EndpointTests : IDisposable
         File.WriteAllText(path, content);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        // Microsoft.Data.Sqlite pools connections, so the file handle outlives the last
+        // `using var connection`, and deleting the directory fails on Windows. Production never
+        // deletes its database, so the pool is only a problem here.
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_root, recursive: true);
+    }
 
-    private WebApplicationFactory<Program> App() =>
+    private WebApplicationFactory<Program> App(IGh? gh = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("RepoRoot", _root);
+            // Without this the test host would open the owner's real draft database at
+            // ~/.config/ai-department/dashboard.db and write to it.
+            b.UseSetting("AI_DEPT_DASHBOARD_DB", Path.Combine(_root, "drafts.db"));
             b.ConfigureServices(s =>
             {
                 s.RemoveAll<IGh>();
-                s.AddSingleton<IGh>(_gh);
+                s.AddSingleton(gh ?? _gh);
             });
         });
 
@@ -249,12 +260,7 @@ public sealed class EndpointTests : IDisposable
     [Fact]
     public async Task Still_serves_the_file_derived_view_when_gh_is_unavailable()
     {
-        var offline = new FakeGh(available: false);
-        using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-        {
-            b.UseSetting("RepoRoot", _root);
-            b.ConfigureServices(s => { s.RemoveAll<IGh>(); s.AddSingleton<IGh>(offline); });
-        });
+        using var app = App(new FakeGh(available: false));
         using var client = app.CreateClient();
 
         var products = await client.GetFromJsonAsync<JsonElement>("/api/products");

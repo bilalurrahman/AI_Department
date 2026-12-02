@@ -78,7 +78,59 @@
 <h2 class="section">
   Work
   <span class="count">{{ visibleItems().length }} items · {{ unfinishedCount() }} unfinished</span>
+  @if (!formOpen()) {
+    <button type="button" class="add" (click)="openForm()">Add a task or bug</button>
+  }
 </h2>
+
+@if (formOpen()) {
+  <form class="new-item" (ngSubmit)="submitDraft()">
+    <p class="sub">
+      Saved on this machine only. Nothing in the process can pick it up until you promote it,
+      which creates the GitHub issue.
+    </p>
+    <label>
+      <span>Title</span>
+      <input name="title" type="text" required maxlength="200"
+             [ngModel]="formTitle()" (ngModelChange)="formTitle.set($event)"
+             placeholder="search breaks on an apostrophe" />
+    </label>
+    <div class="row-fields">
+      <label>
+        <span>Product</span>
+        <select name="product" [ngModel]="formProduct()" (ngModelChange)="formProduct.set($event)">
+          @for (p of products()?.products ?? []; track p.name) {
+            <option [value]="p.name">{{ p.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>Type</span>
+        <select name="kind" [ngModel]="formKind()" (ngModelChange)="formKind.set($event)">
+          <option value="feature">feature</option>
+          <option value="bug">bug</option>
+          <option value="chore">chore</option>
+        </select>
+      </label>
+    </div>
+    <label>
+      <span>What happens, and what should happen</span>
+      <textarea name="body" rows="4" maxlength="20000"
+                [ngModel]="formBody()" (ngModelChange)="formBody.set($event)"></textarea>
+    </label>
+    @if (formError()) {
+      <p class="banner bad" role="alert">{{ formError() }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save draft' }}</button>
+      <button type="button" class="ghost" (click)="closeForm()">Cancel</button>
+    </div>
+  </form>
+}
+
+@if (promoteNote()) {
+  <p class="banner warn" role="status">{{ promoteNote() }}</p>
+}
 
 @if (!loading() && visibleItems().length === 0) {
   <p class="empty">Nothing here yet.</p>
@@ -90,7 +142,8 @@
       <button type="button" class="row" (click)="toggle(item.id)"
               [attr.aria-expanded]="expanded() === item.id">
         <span class="id">
-          @if (item.issueNumber !== null) { #{{ item.issueNumber }} }
+          @if (item.source === 'draft') { <span class="badge warn">DRAFT</span> }
+          @else if (item.issueNumber !== null) { #{{ item.issueNumber }} }
           @else if (item.spec) { spec {{ item.spec.number }} }
         </span>
         <span class="title">{{ item.title }}</span>
@@ -149,6 +202,18 @@
                 </li>
               }
             </ul>
+          }
+
+          @if (item.draftId !== null) {
+            <div class="actions">
+              <button type="button" (click)="promote(item)" [disabled]="busyDraft() !== null">
+                {{ busyDraft() === item.draftId ? 'Creating the issue…' : 'Promote to a GitHub issue' }}
+              </button>
+              <button type="button" class="ghost" (click)="deleteDraft(item)"
+                      [disabled]="busyDraft() !== null">
+                Delete draft
+              </button>
+            </div>
           }
 
           <!-- A stage that overstates its certainty is the defect this view exists to avoid. -->

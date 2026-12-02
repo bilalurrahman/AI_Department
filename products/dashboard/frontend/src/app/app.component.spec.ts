@@ -3,6 +3,28 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { AppComponent } from './app.component';
 import { JourneyItem, JourneyView, ProductsView, DepartmentState } from './dashboard.service';
 
+function draft(over: Partial<JourneyItem> = {}): JourneyItem {
+  return {
+    id: 'draft-1',
+    source: 'draft',
+    issueNumber: null,
+    title: 'search breaks on an apostrophe',
+    product: 'songs',
+    spec: null,
+    pulls: [],
+    furthest: 'Request',
+    draftId: 1,
+    stages: [
+      { stage: 'Request', reached: true, evidence: 'draft (bug) — not on GitHub yet', caveat: 'Only you can see this.' },
+      { stage: 'Analyze', reached: false, evidence: 'no spec — promote this first', caveat: null },
+      { stage: 'Build', reached: false, evidence: 'not on GitHub', caveat: null },
+      { stage: 'Verify', reached: false, evidence: 'not on GitHub', caveat: null },
+      { stage: 'Shipped', reached: false, evidence: 'not on GitHub', caveat: null },
+    ],
+    ...over,
+  };
+}
+
 function item(over: Partial<JourneyItem> = {}): JourneyItem {
   return {
     id: 'issue-24',
@@ -13,6 +35,7 @@ function item(over: Partial<JourneyItem> = {}): JourneyItem {
     spec: null,
     pulls: [],
     furthest: 'Shipped',
+    draftId: null,
     stages: [
       { stage: 'Request', reached: true, evidence: 'issue #24', caveat: null },
       { stage: 'Analyze', reached: true, evidence: 'docs/specs/006-x.md — Shipped', caveat: null },
@@ -139,6 +162,109 @@ describe('AppComponent', () => {
     const c = fixture.componentInstance;
 
     expect(c.caveats(item())).toContain('`main` has no branch protection');
+  });
+
+  // A draft exists only on this machine. If it looked like an issue, the owner would wait for a
+  // process that cannot see it.
+  it('badges a draft as not being on GitHub', () => {
+    const fixture = create({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('DRAFT');
+    expect(fixture.componentInstance.visibleItems()[0].furthest).toBe('Request');
+  });
+
+  it('posts the typed draft and reloads rather than inventing its stages', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.openForm();
+    c.formTitle.set('search breaks on an apostrophe');
+    c.formBody.set("Searching for O'Brien returns nothing.");
+    c.formProduct.set('songs');
+    c.formKind.set('bug');
+    c.submitDraft();
+
+    const post = http.expectOne('/api/drafts');
+    expect(post.request.body).toEqual({
+      title: 'search breaks on an apostrophe',
+      body: "Searching for O'Brien returns nothing.",
+      product: 'songs',
+      kind: 'bug',
+    });
+    post.flush({}, { status: 201, statusText: 'Created' });
+
+    // The reload is the point: the stages come from the server, never from here.
+    http.expectOne('/api/products').flush(emptyProducts);
+    http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/journey').flush({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+    fixture.detectChanges();
+
+    expect(c.formOpen()).toBeFalse();
+    expect(c.formTitle()).toBe('');
+  });
+
+  it("shows the server's own reason when a draft is refused", () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.openForm();
+    c.submitDraft();
+    http.expectOne('/api/drafts').flush(
+      { error: 'a title is required' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    expect(c.formError()).toBe('a title is required');
+    expect(c.formOpen()).toBeTrue();
+    expect(c.saving()).toBeFalse();
+  });
+
+  // Labels are reported, never created. Swallowing this would make the owner think the issue was
+  // labelled when it was not.
+  it('reports labels the repository does not have', () => {
+    const fixture = create({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.promote(draft());
+    http.expectOne('/api/drafts/1/promote').flush({
+      ok: true,
+      draft: null,
+      issueNumber: 111,
+      error: null,
+      skippedLabels: ['product:songs', 'type:bug'],
+    });
+
+    http.expectOne('/api/products').flush(emptyProducts);
+    http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/journey').flush({ items: [], gitHubAvailable: true, gitHubError: null });
+    fixture.detectChanges();
+
+    expect(c.promoteNote()).toContain('product:songs');
+    expect(c.promoteNote()).toContain('#111');
+    expect(c.busyDraft()).toBeNull();
+  });
+
+  it('surfaces a refused promote and does not reload', () => {
+    const fixture = create({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.promote(draft());
+    http.expectOne('/api/drafts/1/promote').flush(
+      { ok: false, draft: null, issueNumber: null, error: 'already promoted to issue #42', skippedLabels: [] },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(c.promoteNote()).toContain('already promoted to issue #42');
+  });
+
+  it('does nothing for an item that is not a draft', () => {
+    const fixture = create({ items: [item()], gitHubAvailable: true, gitHubError: null });
+
+    fixture.componentInstance.promote(item());
+    fixture.componentInstance.deleteDraft(item());
+    // http.verify() in afterEach is the assertion: no request may have been made.
+    expect(fixture.componentInstance.busyDraft()).toBeNull();
   });
 
   it('tells the owner how to start the API when it is not running', () => {

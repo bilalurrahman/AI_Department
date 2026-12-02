@@ -122,3 +122,63 @@ a { color: var(--accent); }
   color: var(--muted);
   font-size: 0.8125rem;
 }
+
+/* The add-item form and the draft actions. Page-level, not component-scoped: Angular's
+   per-component style budget is 4 kB and the component sheet is already near it. */
+.add {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.8125rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
+.add:hover { background: var(--hover); }
+
+.new-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1rem;
+  background: var(--panel);
+  margin-bottom: 1rem;
+}
+.new-item label { display: flex; flex-direction: column; gap: 0.25rem; }
+.new-item label > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.new-item input,
+.new-item select,
+.new-item textarea {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+}
+.new-item textarea { resize: vertical; font-family: var(--mono); font-size: 0.8125rem; }
+.row-fields { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.row-fields label { flex: 1 1 10rem; }
+
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.actions button {
+  font: inherit;
+  font-size: 0.8125rem;
+  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+.actions button.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+.actions button:disabled { opacity: 0.6; cursor: default; }
