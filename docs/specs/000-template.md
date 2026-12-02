@@ -2,6 +2,7 @@
 
 Status: Draft | Approved | Shipped
 Owner: <name>   Product: <name>   Date: <date>
+Ticket: #<n> (<url>)  |  none (<why there was no ticket>)
 
 ## Problem
 

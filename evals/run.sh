@@ -402,13 +402,19 @@ fi
 # "Work from an approved spec; if none exists, stop and ask" is unenforceable if a spec can
 # carry no status at all.
 spec_bad=""
+spec_seen=0
 while IFS= read -r s; do
   [ -z "$s" ] && continue
+  spec_seen=$((spec_seen + 1))
   grep -qE 'Status:?\**:? *\**(Draft|Approved|Shipped)' "$s" \
     || spec_bad="$spec_bad ${s#"$repo_root/"}"
 done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md' | sed "s|^|$repo_root/|")
-if [ -z "$spec_bad" ]; then
-  record "GT-024-spec-status" pass "every spec declares Draft/Approved/Shipped"
+if [ "$spec_seen" -eq 0 ]; then
+  # Found by mutating GT-031's glob in #109: with no specs this reported "every spec declares
+  # Draft/Approved/Shipped" and passed, so the suite stayed 33/33 while checking nothing.
+  record "GT-024-spec-status" fail "no specs found to check — the glob matched nothing"
+elif [ -z "$spec_bad" ]; then
+  record "GT-024-spec-status" pass "all $spec_seen specs declare Draft/Approved/Shipped"
 else
   record "GT-024-spec-status" fail "spec without a status:$spec_bad"
 fi
@@ -451,6 +457,42 @@ if [ -z "$restore_bad" ]; then
   record "GT-027-restore-test-exists" pass "every product with a database has a restore test"
 else
   record "GT-027-restore-test-exists" fail "no restore test for:$restore_bad"
+fi
+
+# ---- GT-031-spec-ticket: the request a spec came from is data, not prose ---------------
+# Spec 008 needs to join an issue to its spec to its PRs. That link existed only as prose in a
+# paragraph of specs 005 and 006, and not at all in 001-004 and 007 — so anything reading it was
+# guessing at string matching. A required header field makes it parseable.
+#
+# Deliberately offline: this checks the field is present and well-formed, NOT that the issue
+# exists on GitHub. Resolving it would need the network and a token, which would make the eval
+# gate non-deterministic. Scoping a check to what it can actually verify beats one that is
+# flaky (the GT-027 lesson).
+#
+# "none (<reason>)" is a valid answer: specs 001-004 came straight from the owner, and forcing a
+# fake issue number on them would be a worse lie than recording that there was no ticket.
+ticket_bad=""
+ticket_seen=0
+while IFS= read -r s; do
+  [ -z "$s" ] && continue
+  rel="${s#"$repo_root/"}"
+  ticket_seen=$((ticket_seen + 1))
+  if ! grep -qE '^Ticket:' "$s"; then
+    ticket_bad="$ticket_bad $rel(no Ticket: line)"
+    continue
+  fi
+  # Either an issue reference carrying its number, or an explicit "none (<reason>)".
+  grep -qE '^Ticket: *(#[0-9]+|none *\(.+\))' "$s" \
+    || ticket_bad="$ticket_bad $rel(unparseable Ticket:)"
+done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md' \
+         | grep -v '000-template' | sed "s|^|$repo_root/|")
+if [ "$ticket_seen" -eq 0 ]; then
+  # A loop over no input passes silently, which is worse than no check at all.
+  record "GT-031-spec-ticket" fail "no specs found to check — the glob matched nothing"
+elif [ -z "$ticket_bad" ]; then
+  record "GT-031-spec-ticket" pass "all $ticket_seen specs carry a parseable Ticket:"
+else
+  record "GT-031-spec-ticket" fail "spec ticket:$ticket_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------

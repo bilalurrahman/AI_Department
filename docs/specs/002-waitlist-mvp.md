@@ -2,6 +2,7 @@
 
 Status: Shipped
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
+Ticket: none (direct owner request, 2026-11-29)
 
 > Approved by the owner on 2026-11-29 (first real product, PLAYBOOK §14 Q4). This is the first
 > feature taken through the department pipeline end to end.

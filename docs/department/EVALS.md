@@ -44,8 +44,9 @@ source, so it tests what actually ships, not a copy.
 | `GT-024-spec-status` | GT-024 | Every spec declares `Draft`, `Approved` or `Shipped`. |
 | `GT-026-compose-ordering` | GT-026 | Every stack waits for database health and for migrations to complete. |
 | `GT-027-restore-test-exists` | GT-027 | Every product whose compose stack runs a `db` service is covered by `scripts/restore-test.sh`. |
+| `GT-031-spec-ticket` | GT-031 | Every spec carries a parseable `Ticket:` — an issue reference or an explicit `none (<reason>)`. |
 
-Current suite: **32 deterministic checks, 100% pass** (2026-12-02).
+Current suite: **33 deterministic checks, 100% pass** (2026-12-02).
 
 *This line read "16 deterministic checks" until 2026-12-02, while the suite had been at 18 since
 `INV-compose-localhost` and `INV-migrations-password` landed — and the table above was missing both.

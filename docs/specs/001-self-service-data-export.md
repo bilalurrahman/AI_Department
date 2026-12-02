@@ -2,6 +2,7 @@
 
 Status: Approved
 Owner: <owner>   Product: example-app   Date: 2026-11-28
+Ticket: none (template demonstration spec, no request behind it)
 Approved: 2026-11-28 by owner (dry run). Build in small PRs; slice 1 = scoped JSON export behind the flag.
 
 ## Problem
