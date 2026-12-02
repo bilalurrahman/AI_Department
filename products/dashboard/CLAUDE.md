@@ -13,7 +13,13 @@ here ships to anyone outside the department.
 
 ## Stack
 
-.NET 8 (Serilog only), Angular 19, the `gh` CLI. No database, no EF Core, no MediatR.
+.NET 8 (Serilog only), Angular 19, the `gh` CLI, SQLite via `Microsoft.Data.Sqlite`. No EF Core,
+no MediatR.
+
+The SQLite file holds **drafts only** — requests written down locally and not yet on GitHub (slice
+2). It is plain ADO, no ORM: four statements do not need one. It is not a cache and not a mirror of
+GitHub; see the first hard rule below.
+
 Versions pinned in csproj/package.json.
 
 ## Commands
@@ -47,6 +53,19 @@ Versions pinned in csproj/package.json.
 
 ## Hard rules for this product
 
+- **The drafts table is the one thing stored, and it stores no status.** A row is either a draft
+  (`issue_number IS NULL`, and this machine owns the text) or a pointer to an issue (and GitHub owns
+  the text). It is never a competing copy, which is how two sources of truth are avoided rather
+  than synchronised. Do not add a status, state or stage column to it, and do not cache issue
+  titles, labels or bodies in it.
+- **Promotion is one-way, and the issue is created before the number is recorded.** The reverse
+  would risk marking a draft promoted when no issue exists — a lie this dashboard could never
+  detect. A second promote is refused by `UPDATE … WHERE issue_number IS NULL` in the store, not by
+  a prior read: two racing promotes would both pass a check-then-write and the second would
+  overwrite a real issue number. Do not replace that guard with a `Get` followed by an `Update`.
+- **Never create a GitHub label.** Promote applies only labels that already exist and reports the
+  rest in `SkippedLabels`, which the UI shows. Creating them would let a typo in a product name
+  silently add a label to the repository.
 - **Never store a status.** Spec 008's first requirement: every state is *derived* from an issue, a
   spec header, a pull request or a workflow run. A status column of our own would be the
   ticked-box-that-is-false defect with a UI on top, which is the thing this exists to prevent. The
@@ -76,6 +95,11 @@ Versions pinned in csproj/package.json.
 - **Return JSON through `Http.Json`, not `Results.Ok(object)`.** The latter needs
   `PipeWriter.UnflushedBytes` and 500s under the in-memory TestServer. This was hit for real while
   writing the integration tests.
+- **No test may touch the owner's real draft database.** The integration tests set
+  `AI_DEPT_DASHBOARD_DB` to a temporary path; without it `WebApplicationFactory` opens
+  `~/.config/ai-department/dashboard.db` and writes to it. Test teardown calls
+  `SqliteConnection.ClearAllPools()`, because the pooled handle otherwise keeps the file locked on
+  Windows and the directory delete fails.
 - **No test may call the real `gh` or the network.** Use `FakeGh` and a temporary repository root.
   A test that shelled out to the real `gh` would break CI the first time a token expired and would
   depend on this repository's live state.
