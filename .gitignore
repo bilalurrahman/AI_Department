@@ -26,3 +26,6 @@ appsettings.*.local.json
 Thumbs.db
 .vs/
 .idea/
+
+# Local agent-trace index (scripts/traces/traces.py). Contains everything typed into a session.
+*.db
