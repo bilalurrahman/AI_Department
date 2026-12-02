@@ -4,9 +4,12 @@ import { FormsModule } from '@angular/forms';
 import {
   DashboardService,
   DepartmentState,
+  EvalRun,
+  EvalTask,
   JourneyItem,
   JourneyView,
   PipelineView,
+  ProductPanel,
   ProductsView,
   ReleaseEntry,
   ReleaseNotesView,
@@ -31,6 +34,9 @@ export class AppComponent {
   readonly department = signal<DepartmentState | null>(null);
   readonly pipeline = signal<PipelineView | null>(null);
   readonly notes = signal<ReleaseNotesView | null>(null);
+  readonly panel = signal<ProductPanel | null>(null);
+  readonly evals = signal<EvalRun | null>(null);
+  readonly evalsRunning = signal(false);
 
   /** Null means every product. */
   readonly selected = signal<string | null>(null);
@@ -193,12 +199,60 @@ export class AppComponent {
   select(product: string | null): void {
     this.selected.set(product);
     this.expanded.set(null);
+    this.panel.set(null);
+    // Asked for only when a product is selected: it reads that product's CLAUDE.md and needs the
+    // GitHub snapshot, neither of which the product list itself touches.
+    if (product) {
+      this.api.productPanel(product).subscribe({
+        next: (v) => this.panel.set(v),
+        error: (e) => this.loadError.set(this.describe(e)),
+      });
+    }
     // The notes are grouped server-side for one product, so they have to be asked for again.
     this.api.releaseNotes(product ?? undefined).subscribe({
       next: (v) => this.notes.set(v),
       error: (e) => this.loadError.set(this.describe(e)),
     });
   }
+
+  /**
+   * Runs the suite. Never on load: measured at 2m40s on Windows, and the button says so before
+   * the click rather than leaving a spinner to explain it.
+   */
+  runEvals(): void {
+    if (this.evalsRunning()) return;
+    this.evalsRunning.set(true);
+    this.api.runEvals().subscribe({
+      next: (v) => {
+        this.evalsRunning.set(false);
+        this.evals.set(v);
+      },
+      error: (e) => {
+        this.evalsRunning.set(false);
+        // A 503 carries the suite's own reason for not running, which is the useful part.
+        const body = (e as { error?: EvalRun }).error;
+        this.evals.set(
+          body && typeof body.ran === 'boolean'
+            ? body
+            : {
+                ran: false,
+                total: 0,
+                passed: 0,
+                failed: 0,
+                passRatePct: 0,
+                tasks: [],
+                error: this.describe(e),
+                at: new Date().toISOString(),
+              },
+        );
+      },
+    });
+  }
+
+  /** The failing tasks only. A list of 32 passes is noise; the one that failed is the news. */
+  readonly evalFailures = computed<EvalTask[]>(
+    () => this.evals()?.tasks.filter((t) => t.status !== 'pass') ?? [],
+  );
 
   /** The four groups in a fixed order, empty ones dropped by the template. */
   readonly noteGroups = computed<{ label: string; entries: ReleaseEntry[] }[]>(() => {

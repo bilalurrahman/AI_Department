@@ -70,6 +70,47 @@
             <li class="tool">department tool — under products/ to inherit CI (spec 008)</li>
           }
         </ul>
+
+        @if (panel(); as pan) {
+          <h3 class="group">
+            Pull requests
+            <span class="count">
+              {{ pan.openPulls.length }} open · {{ pan.mergedCount }} merged
+            </span>
+          </h3>
+          @if (!pan.gitHubAvailable) {
+            <p class="empty">Could not reach GitHub — missing, not empty.</p>
+          } @else if (pan.openPulls.length === 0) {
+            <p class="empty">Nothing open against this product.</p>
+          }
+          <ul class="entries">
+            @for (pr of pan.openPulls; track pr.number) {
+              <li>
+                <a [href]="pr.url" target="_blank" rel="noopener noreferrer">#{{ pr.number }}</a>
+                <span class="subject">{{ pr.title }}</span>
+                <span class="badge warn">open</span>
+              </li>
+            }
+          </ul>
+
+          <h3 class="group">
+            Hard rules
+            @if (pan.rulesPath) { <code class="scope">{{ pan.rulesPath }}</code> }
+          </h3>
+          <!-- Read from the file, never restated here, so this cannot drift from the rules an
+               agent actually loads. And "nobody wrote them down" is said, not shown as none. -->
+          @if (pan.rules.length === 0) {
+            <p class="empty">{{ pan.rulesState }}</p>
+          }
+          <ul class="rules">
+            @for (rule of pan.rules; track rule.headline) {
+              <li>
+                <strong>{{ rule.headline }}</strong>
+                @if (rule.detail) { <span class="why">{{ rule.detail }}</span> }
+              </li>
+            }
+          </ul>
+        }
       </section>
     }
   }
@@ -269,6 +310,41 @@
     </h2>
     <!-- What the window cannot see, said out loud: a gap here is not a green light. -->
     <p class="sub">{{ pipe.window }}</p>
+
+    <!-- The cost is stated before the click, not discovered after it: measured at 2m40s on
+         Windows, where the suite shells out once per fixture. -->
+    <div class="actions">
+      <button type="button" (click)="runEvals()" [disabled]="evalsRunning()">
+        {{ evalsRunning() ? 'Running — this takes a few minutes…' : 'Run the eval suite now (~3 min)' }}
+      </button>
+      <span class="tally">
+        Runs <code>evals/run.sh</code> here, not on GitHub. The gate badge above is the last CI run.
+      </span>
+    </div>
+
+    @if (evals(); as ev) {
+      @if (!ev.ran) {
+        <p class="banner bad" role="alert">
+          <strong>The suite could not be run.</strong> {{ ev.error }}
+        </p>
+      } @else {
+        <p class="banner" [class.bad]="ev.failed > 0" [class.warn]="ev.failed === 0" role="status">
+          <strong>{{ ev.passed }} of {{ ev.total }} passed ({{ ev.passRatePct }}%).</strong>
+          @if (ev.failed === 0) { Nothing failed. }
+          @else { {{ ev.failed }} failed — listed below. }
+        </p>
+        <!-- Only the failures. A list of 32 passes is noise; the one that failed is the news. -->
+        <ul class="entries">
+          @for (t of evalFailures(); track t.task) {
+            <li>
+              <span class="badge bad">{{ t.status }}</span>
+              <code class="scope">{{ t.task }}</code>
+              <span class="subject">{{ t.detail }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
 
     @if (pipe.workflows.length === 0) {
       <p class="empty">

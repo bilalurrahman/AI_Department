@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Dashboard.Features.Pipeline;
 using Dashboard.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
@@ -370,4 +371,116 @@ public sealed class EndpointTests : IDisposable
         Assert.Equal(1, songs.GetProperty("total").GetInt32());
         Assert.Equal(0, songs.GetProperty("fixes").GetArrayLength());
     }
+
+    // ---- slice 4: the product panel and the eval gate ---------------------------------------
+
+    [Fact]
+    public async Task Product_panel_returns_the_hard_rules_and_the_open_pull_requests()
+    {
+        File.WriteAllText(Path.Combine(_root, "products", "songs", "CLAUDE.md"), """
+        ## Hard rules for this product
+
+        - **Never let a test call the live iTunes API.** It would break CI on an outage.
+
+        ## Workflow
+        """);
+        _gh.Responses["pr"] = """
+        [{"number":41,"title":"feat(songs): open work","state":"OPEN","body":"","url":"u41",
+          "mergedAt":null,"createdAt":"2026-12-02T10:00:00Z",
+          "files":[{"path":"products/songs/backend/src/X.cs"}],"mergeCommit":null},
+         {"number":28,"title":"feat(songs): merged","state":"MERGED","body":"","url":"u28",
+          "mergedAt":"2026-12-01T10:00:00Z","createdAt":"2026-11-30T10:00:00Z",
+          "files":[{"path":"products/songs/frontend/src/x.ts"}],"mergeCommit":{"oid":"a1"}},
+         {"number":31,"title":"fix(waitlist): other product","state":"OPEN","body":"","url":"u31",
+          "mergedAt":null,"createdAt":"2026-12-02T10:00:00Z",
+          "files":[{"path":"products/waitlist/backend/X.cs"}],"mergeCommit":null}]
+        """;
+        using var app = App();
+
+        var json = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/products/songs");
+
+        Assert.Equal("songs", json.GetProperty("name").GetString());
+        Assert.Equal(1, json.GetProperty("rules").GetArrayLength());
+        Assert.Contains("iTunes", json.GetProperty("rules")[0].GetProperty("headline").GetString());
+        // Only this product's pull requests, matched on the paths they touched.
+        Assert.Equal(1, json.GetProperty("openPulls").GetArrayLength());
+        Assert.Equal(41, json.GetProperty("openPulls")[0].GetProperty("number").GetInt32());
+        Assert.Equal(1, json.GetProperty("mergedCount").GetInt32());
+    }
+
+    // A product with no CLAUDE.md and one with no rules section are different facts, and neither
+    // is "this product has no rules".
+    [Fact]
+    public async Task Product_panel_says_why_there_are_no_rules()
+    {
+        using var app = App();
+
+        var json = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/products/shortener");
+
+        Assert.Empty(json.GetProperty("rules").EnumerateArray());
+        Assert.Contains("no CLAUDE.md", json.GetProperty("rulesState").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("rulesPath").ValueKind);
+    }
+
+    // The name reaches a file path. It is matched against the directories on disk, so anything
+    // else is a 404 rather than a read.
+    [Theory]
+    [InlineData("/api/products/nope")]
+    [InlineData("/api/products/..")]
+    [InlineData("/api/products/%2e%2e%2f%2e%2e%2fsecrets")]
+    public async Task Product_panel_refuses_a_name_that_is_not_a_product(string url)
+    {
+        using var app = App();
+
+        var response = await app.CreateClient().GetAsync(url);
+
+        Assert.True(
+            response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest,
+            $"{url} returned {(int)response.StatusCode}");
+    }
+
+    [Fact]
+    public async Task Running_the_evals_returns_the_suite_result()
+    {
+        using var app = AppWithEvals(new FakeEvalRunner(
+            true, """{"total":32,"passed":32,"failed":0,"pass_rate_pct":100,"tasks":[]}"""));
+
+        var response = await app.CreateClient().PostAsync("/api/evals/run", null);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(json.GetProperty("ran").GetBoolean());
+        Assert.Equal(32, json.GetProperty("total").GetInt32());
+        Assert.Equal(100, json.GetProperty("passRatePct").GetInt32());
+    }
+
+    // "Could not run" is not "ran and passed with nothing in it".
+    [Fact]
+    public async Task A_suite_that_could_not_run_is_not_reported_as_a_pass()
+    {
+        using var app = AppWithEvals(new FakeEvalRunner(false, "", "bash was not found"));
+
+        var response = await app.CreateClient().PostAsync("/api/evals/run", null);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.False(json.GetProperty("ran").GetBoolean());
+        Assert.Equal("bash was not found", json.GetProperty("error").GetString());
+    }
+
+    private WebApplicationFactory<Program> AppWithEvals(IEvalRunner runner) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("RepoRoot", _root);
+            b.UseSetting("AI_DEPT_DASHBOARD_DB", Path.Combine(_root, "drafts.db"));
+            b.ConfigureServices(s =>
+            {
+                s.RemoveAll<IGh>();
+                s.AddSingleton<IGh>(_gh);
+                // Without this the test host would run the real suite — seconds per test, and a
+                // dependency on the repository's live state.
+                s.RemoveAll<IEvalRunner>();
+                s.AddSingleton(runner);
+            });
+        });
 }

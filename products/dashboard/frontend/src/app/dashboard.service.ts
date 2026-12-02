@@ -29,6 +29,52 @@ export interface ProductView {
   specs: Spec[];
 }
 
+/** A bullet from a product's `CLAUDE.md`, read from the file rather than restated here. */
+export interface HardRule {
+  headline: string;
+  detail: string;
+}
+
+export interface PullSummary {
+  number: number;
+  title: string;
+  url: string | null;
+  createdAt: string | null;
+}
+
+export interface ProductPanel {
+  name: string;
+  rules: HardRule[];
+  /**
+   * Why there are no rules, when there are none. Three different facts, kept apart: no
+   * `CLAUDE.md`, no hard-rules section, or a section with nothing in it.
+   */
+  rulesState: string;
+  rulesPath: string | null;
+  openPulls: PullSummary[];
+  mergedCount: number;
+  gitHubAvailable: boolean;
+  gitHubError: string | null;
+}
+
+export interface EvalTask {
+  task: string;
+  status: string;
+  detail: string | null;
+}
+
+/** `ran: false` is "the suite could not be run" — never "it ran and found nothing". */
+export interface EvalRun {
+  ran: boolean;
+  total: number;
+  passed: number;
+  failed: number;
+  passRatePct: number;
+  tasks: EvalTask[];
+  error: string | null;
+  at: string;
+}
+
 export interface ProductsView {
   products: ProductView[];
   /** Specs whose `Product:` matches no directory. Shown, never dropped. */
@@ -216,6 +262,15 @@ export class DashboardService {
 
   department(): Observable<DepartmentState> {
     return this.http.get<DepartmentState>('/api/department');
+  }
+
+  productPanel(name: string): Observable<ProductPanel> {
+    return this.http.get<ProductPanel>(`/api/products/${encodeURIComponent(name)}`);
+  }
+
+  /** Runs the golden-task suite. Seconds, so only ever on a click. */
+  runEvals(): Observable<EvalRun> {
+    return this.http.post<EvalRun>('/api/evals/run', {});
   }
 
   pipeline(): Observable<PipelineView> {

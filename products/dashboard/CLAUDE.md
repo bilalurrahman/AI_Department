@@ -79,6 +79,20 @@ Versions pinned in csproj/package.json.
 - **"Could not reach GitHub" is never rendered as "nothing there."** `GitHubSnapshot.Error` and the
   `gitHubAvailable` flag exist for exactly this, and both the backend and the component are tested
   on it. An empty list that means "could not ask" is a lie the owner would act on.
+- **The eval suite is never run on a page load.** Measured at **2m40s** on Windows. `POST
+  /api/evals/run` only, the UI states the cost before the click, and a run that does not finish in
+  ten minutes is killed (`entireProcessTree`) rather than holding the request open. Do not add it
+  to `GET /api/pipeline`.
+- **A suite that could not run is not a suite that passed.** `EvalRun.Ran` is false with the
+  reason, and the endpoint answers 503; a suite that ran and failed is a 200 with its failures in
+  it. Those are different answers and the UI renders them differently. `EvalGateTests` pins both.
+- **`evals/run.sh` and `gh` are the only two processes this starts.** Both through `ArgumentList`,
+  both with no input from the request, and `bash` may simply be absent — which is data for the
+  owner, not a 500.
+- **A product's hard rules are read from its `CLAUDE.md`, never restated here.** Otherwise the
+  panel drifts from the rules an agent actually loads. "No `CLAUDE.md`", "no `Hard rules` section"
+  and "the section is empty" are three different answers and all three are rendered; an empty list
+  for any of them would read as "this product has no rules".
 - **A run still going has no result, and `gh` reports `""` for it, not null.** `GhRun.Result`
   normalises that. Treating `""` as a conclusion renders a running job as an unknown outcome, which
   reads like a problem. `RunsTests` pins it.

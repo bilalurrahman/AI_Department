@@ -31,6 +31,7 @@ authentication of its own. Do not change the bind address.
 | Department checklist and golden-task count | `docs/department/PROGRESS.md`, `golden-tasks.md` |
 | Your own drafts, until you promote them | a SQLite file on this machine |
 | Workflow runs and the eval gate | `gh run list` |
+| A product's hard rules | that product's `CLAUDE.md` |
 | Release notes | merged pull requests, grouped by their title |
 
 Each item's journey is **Request → Analyze → Build → Verify → Shipped**, with the evidence for
@@ -64,6 +65,19 @@ Two limits, both stated in the page rather than left to be assumed:
   from the list has no run *inside that window* — not necessarily none ever.
 - These are **workflow** conclusions, not job results. That is the same reason the journey view
   has no `Deploy` stage.
+
+Select a product and its panel also shows **its open pull requests** (matched on the paths they
+touched) and **its hard rules, read out of its own `CLAUDE.md`** — never restated here, so this
+cannot drift from the rules an agent actually loads. Three products have no rules for three
+different reasons, and the panel says which: `example-app` has no `CLAUDE.md`, `waitlist` and
+`shortener` have one with no `Hard rules` section. An empty list would have read as "this product
+has no rules".
+
+**Run the eval suite now** runs `evals/run.sh` on this machine and lists the tasks that failed
+(passes are not listed — 32 green lines are noise, the one failure is the news). It is never run on
+a page load: **measured at 2m40s on Windows**, where the suite shells out once per fixture. The
+button says so before you click. The gate badge above it is the last *CI* run, which is a different
+thing: that one ran on GitHub, at a commit.
 
 **Release notes** group every merged pull request by its conventional-commit type: features, fixes
 (`fix` and `perf`), chores (`chore`, `ci`, `docs`, `build`, `refactor`, `test`, `style`, `revert`),
