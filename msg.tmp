@@ -1,0 +1,15 @@
+docs(progress): record the dashboard — and leave it unticked, because it is not merged
+
+Four slices written and green locally; five PRs open and none merged. So the line
+is `[~]`, not `[x]`. This is the exact shape of the mistake recorded two bullets
+below it: a line that read `[x]` while the work sat unreviewed. `GT-022` checks
+that a tick carries a date; nothing checks that a tick is true, so that part is
+still mine to get right.
+
+Also merges `feat/dashboard-spec` in. The entry links to spec 008 and ADR 0008,
+which existed only on that branch — `GT-023` failed on exactly those two links
+rather than letting a dead reference ship, which is what it is for. Merging it is
+the honest fix: these branches depend on that spec being approved, so the chain
+should contain it.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
