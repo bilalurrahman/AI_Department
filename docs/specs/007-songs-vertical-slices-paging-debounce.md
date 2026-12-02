@@ -2,6 +2,7 @@
 
 Status: Shipped
 Owner: bilal   Product: Songs   Date: 2026-11-30
+Ticket: #30 (<https://github.com/bilalurrahman/AI_Department/issues/30>)
 
 > **Shipped 2026-11-30 in three PRs:** A — vertical slices (#34, no behaviour change, tests
 > unmodified apart from `using` lines); B — keyset paging (#35, `Page(limit, afterId)` replacing

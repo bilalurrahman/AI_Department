@@ -1,17 +1,16 @@
 using App;
-using Serilog;
+using App.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Structured logging (observability.md). Console sink in dev; add Azure Monitor sink in cloud.
-builder.Host.UseSerilog((ctx, cfg) => cfg
-    .ReadFrom.Configuration(ctx.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter()));
+// Structured logs, one line per request, and unhandled exceptions recorded (Infrastructure/).
+builder.AddObservability();
 
 builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
 
 var app = builder.Build();
+
+app.UseObservability();
 
 // Liveness/readiness — used by the CD smoke test. String body keeps it runtime-robust under the
 // in-memory TestServer (Results.Ok(object) needs PipeWriter.UnflushedBytes, absent on some runtimes).

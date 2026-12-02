@@ -13,6 +13,12 @@ import { Favourite, SongResult, SongsService } from './songs.service';
  */
 export const DEBOUNCE_MS = 300;
 
+/**
+ * A request to search. `forced` marks a press of the Search button, which must run even when the
+ * term matches the last one searched; typed terms de-duplicate against it.
+ */
+type Search = { term: string; forced: boolean };
+
 /** What a finished search attempt produced. */
 type SearchOutcome =
   | { kind: 'results'; results: SongResult[] }
@@ -57,16 +63,25 @@ export class AppComponent implements OnInit {
   constructor() {
     // One pipeline for both ways of searching, which is the point: a submitted search also
     // cancels a debounced one that is still in flight, because they share the switchMap.
+    //
+    // The de-duplication sits AFTER the merge, not inside the typed branch. With one
+    // distinctUntilChanged per branch the two branches kept separate "last term" state and
+    // disagreed: pressing Search mid-burst searched once immediately and then again when the
+    // debounce settled on the same term, and a box-clearing could be dropped as "unchanged"
+    // while a submitted search for the old term was still in flight.
     merge(
       this.typed.pipe(
-        map((t) => t.trim()),
+        map((t): Search => ({ term: t.trim(), forced: false })),
         debounceTime(DEBOUNCE_MS),
-        // Re-typing the same term (or trimming to the same thing) is not a new search.
-        distinctUntilChanged(),
       ),
-      this.submitted.pipe(map((t) => t.trim())),
+      // forced: an explicit Search press always searches, even for the term just searched.
+      this.submitted.pipe(map((t): Search => ({ term: t.trim(), forced: true }))),
     )
       .pipe(
+        // Re-typing the same term (or trimming to the same thing) is not a new search; pressing
+        // the button is, always.
+        distinctUntilChanged((prev, next) => !next.forced && prev.term === next.term),
+        map(({ term }) => term),
         tap((term) => {
           this.searchError = null;
           this.searching = term.length > 0;
@@ -118,6 +133,22 @@ export class AppComponent implements OnInit {
       return 'Song search is unavailable right now (the music provider did not answer). Your favourites are unaffected.';
     }
     return e.status === 404 ? 'The songs feature is turned off on the server.' : 'Search failed — try again.';
+  }
+
+  /**
+   * What the live region announces. Empty before the first search so nothing is read out on load.
+   * Errors are announced by their own role="alert", so they are not repeated here.
+   */
+  get searchStatus(): string {
+    if (this.searching) {
+      return 'Searching…';
+    }
+    if (this.searchError !== null || !this.searched) {
+      return '';
+    }
+    return this.results.length === 0
+      ? 'No songs matched that search.'
+      : `${this.results.length} ${this.results.length === 1 ? 'result' : 'results'}.`;
   }
 
   /** Called on every keystroke; the pipeline decides when that becomes a request. */

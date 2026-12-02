@@ -1,0 +1,217 @@
+// The work list only. Page chrome (the rail, the top bar, cards, badges, banners, forms) lives
+// in src/styles.scss: it is not component-specific, and one component renders the whole page, so
+// keeping it here pushed this sheet past the 4 kB per-component budget.
+
+// The row's columns, shared by the header strip so the two line up exactly.
+%cols {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) 7rem 6.5rem 4rem 5rem 5.5rem;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.table-head {
+  @extend %cols;
+  padding: 0 0.9rem 0.4rem;
+  color: var(--faint);
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+
+  span:last-child { text-align: right; }
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.item {
+  border-bottom: 1px solid var(--line-soft);
+
+  &:last-child { border-bottom: 0; }
+  // Shipped work is still shown — it is the evidence the stage is real — but it is not what the
+  // owner came to look at, so it steps back until hovered.
+  &.shipped .title { color: var(--muted); }
+  &.open { background: var(--panel); }
+}
+
+.row {
+  @extend %cols;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+
+  &:hover { background: var(--hover); }
+
+  .id { font-family: var(--mono); font-size: 0.75rem; color: var(--faint); white-space: nowrap; }
+  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .product {
+    font-size: 0.75rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stage { font-size: 0.75rem; text-align: right; color: var(--muted); }
+
+  // The spec number carries the weight; its status is the smaller half of the same fact.
+  .spec-col {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    min-width: 0;
+
+    .num { font-family: var(--mono); font-size: 0.75rem; }
+    .st {
+      font-size: 0.6875rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .prs {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .none { color: var(--faint); }
+
+  .run {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--faint);
+
+    &.ok { background: var(--ok); }
+    &.bad { background: var(--bad); }
+    &.warn { background: var(--warn); }
+  }
+}
+
+// A connected track, not five loose dots: the stages are a sequence and the line says so.
+.pipeline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+
+  &.on { background: var(--ok); border-color: var(--ok); }
+  // A later stage with evidence but a gap behind it. Drawn differently so completion out of
+  // order never reads as completion.
+  &.stranded { background: none; border-color: var(--warn); border-style: dashed; }
+}
+
+.detail-panel {
+  border-top: 1px solid var(--line);
+  padding: 0.9rem 0.9rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.18rem 0;
+    color: var(--faint);
+
+    &.on { color: var(--muted); }
+    &.on .name { color: var(--fg); }
+    &.stranded .name { color: var(--warn); }
+  }
+
+  .name { font-weight: 600; font-size: 0.75rem; }
+  .ev { font-size: 0.8125rem; }
+  .note { grid-column: 2; color: var(--warn); font-size: 0.75rem; }
+}
+
+.spec {
+  margin: 0.8rem 0 0;
+
+  .note { color: var(--faint); font-size: 0.75rem; margin-left: 0.4rem; }
+}
+
+.pulls {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+
+  li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; flex-wrap: wrap; }
+  a { font-family: var(--mono); font-size: 0.75rem; }
+  .pr-title { font-size: 0.8125rem; color: var(--muted); }
+}
+
+.caveat {
+  margin: 0.8rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-left: 2px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--muted);
+  font-size: 0.75rem;
+  border-radius: 0 6px 6px 0;
+}
+
+.unfinished, .orphans {
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--line-soft);
+    padding: 0.5rem 0.1rem;
+    font-size: 0.8125rem;
+  }
+  li:last-child { border-bottom: 0; }
+
+  .text { max-height: 7rem; overflow-y: auto; line-height: 1.55; }
+}
+
+// Narrow enough that seven columns squeeze the title. The two extra facts are in the expanded
+// row either way, so they go first rather than the title getting ellipsed to nothing.
+@media (max-width: 1180px) {
+  .table-head span:nth-child(4), .table-head span:nth-child(5) { display: none; }
+  .row .spec-col, .row .prs { display: none; }
+  .table-head, .row { grid-template-columns: 5rem minmax(0, 1fr) 8rem 5rem 5.5rem; }
+}
+
+@media (max-width: 760px) {
+  .table-head { display: none; }
+
+  .row {
+    grid-template-columns: 5rem minmax(0, 1fr);
+    row-gap: 0.3rem;
+
+    .product { grid-column: 1; }
+    .pipeline { grid-column: 2; justify-self: start; }
+    .stage { grid-column: 2; text-align: left; }
+  }
+}

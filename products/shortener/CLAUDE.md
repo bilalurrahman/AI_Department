@@ -13,7 +13,8 @@ original URL. Second product in the department, created from `templates/product-
 
 - Build: `dotnet build` (backend), `npm run build` (frontend)
 - Test: `dotnet test`, `npm test`
-- Lint: `dotnet format --verify-no-changes`, `npm run lint`
+- Lint: `dotnet format --verify-no-changes` (backend only — no frontend linter is installed, so
+  there is no `npm run lint`; do not cite one until there is)
 - Run locally: see README
 
 ## Architecture

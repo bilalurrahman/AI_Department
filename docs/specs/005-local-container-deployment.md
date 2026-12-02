@@ -2,6 +2,7 @@
 
 Status: Approved
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
+Ticket: #21 (<https://github.com/bilalurrahman/AI_Department/issues/21>)
 
 > **Approved by the owner on 2026-11-29.** **PR A (Docker Compose) is shipped:** both Dockerfiles,
 > the nginx single-origin proxy ([ADR 0005](../adr/0005-single-origin-container-proxy.md)), the

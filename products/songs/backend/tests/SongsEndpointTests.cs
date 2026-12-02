@@ -242,4 +242,56 @@ public class SongsEndpointTests
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("ok", (await BodyOf(res)).GetProperty("status").GetString());
     }
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("http://example.com/a.jpg")]
+    [InlineData("//example.com/a.jpg")]
+    [InlineData("  ")]
+    public async Task Adding_a_favourite_strips_a_url_that_is_not_absolute_https(string hostile)
+    {
+        // The client is as untrusted as the provider. Search results have always been filtered;
+        // this path had not been, so a favourite could be stored carrying a scheme that executes
+        // when the browser renders it as an img src.
+        using var client = Factory(new FakeSongSearch()).CreateClient();
+
+        var posted = await client.PostAsJsonAsync("/favourites", new
+        {
+            providerTrackId = "hostile-1",
+            title = "T",
+            artist = "A",
+            album = "B",
+            artworkUrl = hostile,
+            previewUrl = hostile,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+        var created = await posted.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("artworkUrl").ValueKind);
+
+        // And it is not merely absent from the response — it was never stored.
+        var listed = await client.GetFromJsonAsync<JsonElement>("/favourites");
+        var row = listed.GetProperty("favourites").EnumerateArray()
+            .Single(f => f.GetProperty("providerTrackId").GetString() == "hostile-1");
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("artworkUrl").ValueKind);
+    }
+
+    [Fact]
+    public async Task Adding_a_favourite_keeps_an_absolute_https_url()
+    {
+        using var client = Factory(new FakeSongSearch()).CreateClient();
+
+        var posted = await client.PostAsJsonAsync("/favourites", new
+        {
+            providerTrackId = "ok-1",
+            title = "T",
+            artist = "A",
+            album = "B",
+            artworkUrl = "https://example.com/a.jpg",
+        });
+
+        var created = await posted.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("https://example.com/a.jpg", created.GetProperty("artworkUrl").GetString());
+    }
+
 }
