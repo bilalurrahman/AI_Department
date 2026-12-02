@@ -213,6 +213,37 @@ else
   record "INV-migrations-password" fail "migration credential handling:$pw_bad"
 fi
 
+# ---- GT-013-nested-config: GitHub reads workflow/Dependabot config at the root only ----
+# Three dependabot.yml files under two products and the template had never run once (#42), and
+# the root file added there left the nested decoys in place. A config that cannot run but looks
+# like coverage is worse than no config. The template keeps its copy: it is the scaffold for a
+# split-out repo, where those paths ARE the root.
+nested="$(cd "$repo_root" && git ls-files 'products/*/.github/*' 2>/dev/null | tr '\n' ' ')"
+if [ -z "${nested// /}" ]; then
+  record "GT-013-nested-config" pass "no per-product .github config (root CI covers products/**)"
+else
+  record "GT-013-nested-config" fail "config GitHub never reads:$nested"
+fi
+
+# ---- GT-014-documented-commands: a cited check must be able to succeed ------------------
+# `"lint": "ng lint"` with no linter installed is a command that can only fail, and the root
+# CLAUDE.md simultaneously claimed no frontend had a lint script. Checked against package.json
+# and the workflows rather than prose, so the docs' explanation of the absence cannot trip it.
+cmd_bad=""
+while IFS= read -r pkg; do
+  [ -z "$pkg" ] && continue
+  rel="${pkg#"$repo_root/"}"
+  grep -q '"lint"[[:space:]]*:' "$pkg" || continue
+  grep -qiE '"[^"]*eslint[^"]*"[[:space:]]*:' "$pkg" || cmd_bad="$cmd_bad $rel(lint script, no linter)"
+done < <(cd "$repo_root" && git ls-files '*/package.json' | grep -v node_modules | sed "s|^|$repo_root/|")
+wf_bad="$(cd "$repo_root" && git grep -l 'run: npm run lint' -- '*.yml' 2>/dev/null | tr '\n' ' ')"
+[ -z "${wf_bad// /}" ] || cmd_bad="$cmd_bad ${wf_bad}(CI runs a lint that does not exist)"
+if [ -z "$cmd_bad" ]; then
+  record "GT-014-documented-commands" pass "no lint script or CI step without a linter installed"
+else
+  record "GT-014-documented-commands" fail "uncitable command:$cmd_bad"
+fi
+
 # ---- Report ------------------------------------------------------------------
 total=$((pass + fail))
 rate=0
