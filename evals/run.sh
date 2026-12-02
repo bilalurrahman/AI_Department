@@ -19,8 +19,14 @@
 #   INV-health-robust      every product /health uses a runtime-robust string body
 #   INV-compose-localhost  every published container port binds 127.0.0.1
 #   INV-migrations-password  a ';' in a DB password is not silently truncated
+#   GT-013..GT-026         the earned tasks: config GitHub never reads, a documented command that
+#                          cannot run, an integration test that never reached the integration,
+#                          layer folders, feature logic in the composition root, untrusted URLs
+#                          filtered at one end only, offset paging, credential hygiene, an
+#                          automation with no cap, an undated tick, a dead link, a spec with no
+#                          status, a stack that starts before its database
 #
-# Judgement / live-agent tasks (GT-001/002/004/007/009/010) are NOT automated here.
+# Judgement / live-agent tasks (GT-001/002/004/007/009/010/028/029/030) are NOT automated here.
 # See docs/department/EVALS.md for why and how to add checks.
 
 set -uo pipefail
@@ -242,6 +248,186 @@ if [ -z "$cmd_bad" ]; then
   record "GT-014-documented-commands" pass "no lint script or CI step without a linter installed"
 else
   record "GT-014-documented-commands" fail "uncitable command:$cmd_bad"
+fi
+
+# ---- GT-015-store-asserted: an integration test must know which store it got -----------
+# Waitlist's SqlEndpointTests supplied the connection string with ConfigureAppConfiguration,
+# which runs AFTER Program has chosen a store, so every one of them had been passing against the
+# in-memory store (#31). UseSetting lands before the choice. A test that cannot tell which store
+# it ran against is not coverage, so the store type must be asserted too.
+store_bad=""
+while IFS= read -r t; do
+  [ -z "$t" ] && continue
+  rel="${t#"$repo_root/"}"
+  grep -q 'UseSetting' "$t" || store_bad="$store_bad $rel(no UseSetting)"
+  grep -qE 'Assert\.IsType<Sql[A-Za-z]*Store>' "$t" || store_bad="$store_bad $rel(store type not asserted)"
+done < <(cd "$repo_root" && git ls-files 'products/*/backend/tests/SqlEndpointTests.cs' | sed "s|^|$repo_root/|")
+if [ -z "$store_bad" ]; then
+  record "GT-015-store-asserted" pass "every SqlEndpointTests pins the store it runs against"
+else
+  record "GT-015-store-asserted" fail "store coverage unproven:$store_bad"
+fi
+
+# ---- GT-016-no-layer-folders: slices, not layers ---------------------------------------
+# Layer folders are exactly what the vertical-slice rule exists to prevent
+# (templates/product-template/backend/CLAUDE.md rule 1).
+layer_bad=""
+while IFS= read -r src; do
+  [ -z "$src" ] && continue
+  for bad in Controllers Services Repositories Models; do
+    [ -d "$src/$bad" ] && layer_bad="$layer_bad ${src#"$repo_root/"}/$bad"
+  done
+done < <(find "$repo_root/products" "$repo_root/templates" -type d -name Features 2>/dev/null | sed 's|/Features$||')
+if [ -z "$layer_bad" ]; then
+  record "GT-016-no-layer-folders" pass "no layer folders in any sliced backend"
+else
+  record "GT-016-no-layer-folders" fail "layer folders present:$layer_bad"
+fi
+
+# ---- GT-017-composition-root: Program.cs maps nothing but /health ----------------------
+# Spec 007 cut songs' Program.cs from 164 lines to 34 by moving every endpoint into its slice.
+# Adding a feature must stay "a folder plus two lines", which fails the moment an endpoint
+# reappears here.
+root_bad=""
+while IFS= read -r prog; do
+  [ -z "$prog" ] && continue
+  rel="${prog#"$repo_root/"}"
+  # Every Map* endpoint call, minus the ones whose route is /health.
+  maps="$(grep -oE 'Map(Get|Post|Put|Delete|Patch)\("[^"]*"' "$prog" | grep -vc '"/health"' || true)"
+  [ "${maps:-0}" -eq 0 ] || root_bad="$root_bad $rel($maps endpoint(s))"
+done < <(find "$repo_root/products" -path '*/backend/src/Program.cs' 2>/dev/null \
+         | while read -r p; do [ -d "$(dirname "$p")/Features" ] && echo "$p"; done)
+if [ -z "$root_bad" ]; then
+  record "GT-017-composition-root" pass "sliced backends map only /health in Program.cs"
+else
+  record "GT-017-composition-root" fail "feature logic in composition root:$root_bad"
+fi
+
+# ---- GT-018-url-filter-both-ends: untrusted URLs filtered on read AND write ------------
+# POST /favourites stored client-supplied javascript: URLs for three slices (#97); the search
+# path had always filtered. The API decides what is persisted, the UI decides what is rendered,
+# and neither may be the only check. Where the shared filter exists, every slice must use it.
+url_bad=""
+while IFS= read -r filter; do
+  [ -z "$filter" ] && continue
+  backend="$(dirname "$(dirname "$filter")")"        # .../backend/src
+  while IFS= read -r slice; do
+    [ -z "$slice" ] && continue
+    grep -rqE 'HttpsOnly' "$slice" || url_bad="$url_bad ${slice#"$repo_root/"}"
+  done < <(find "$backend/Features" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)
+done < <(find "$repo_root/products" -path '*/Infrastructure/UntrustedUrl.cs' 2>/dev/null)
+if [ -z "$url_bad" ]; then
+  record "GT-018-url-filter-both-ends" pass "every slice filters untrusted URLs"
+else
+  record "GT-018-url-filter-both-ends" fail "slice does not filter URLs:$url_bad"
+fi
+
+# ---- GT-019-no-offset-paging: keyset only ----------------------------------------------
+# OFFSET paging re-reads the skipped rows every page and drifts when rows are inserted. Keyset
+# paging (WHERE Id < @afterId ORDER BY Id DESC) does neither (#35).
+off_bad="$(cd "$repo_root" && git grep -lniE 'OFFSET +[0-9@][^ ]* +ROWS|FETCH +NEXT' \
+           -- 'products/*.cs' 'products/*.sql' 2>/dev/null | tr '\n' ' ')"
+if [ -z "${off_bad// /}" ]; then
+  record "GT-019-no-offset-paging" pass "no offset paging in product code"
+else
+  record "GT-019-no-offset-paging" fail "offset paging in:$off_bad"
+fi
+
+# ---- GT-020-env-hygiene: real credentials never tracked --------------------------------
+# The compose stacks need a database password. It lives in .env, which is gitignored;
+# .env.example carries placeholders and must pass the secret scanner.
+env_bad=""
+tracked_env="$(cd "$repo_root" && git ls-files | grep -E '(^|/)\.env$' | tr '\n' ' ')"
+[ -z "${tracked_env// /}" ] || env_bad="$env_bad tracked:$tracked_env"
+while IFS= read -r ex; do
+  [ -z "$ex" ] && continue
+  printf '{"tool_input":{"file_path":"%s"}}' "$ex" | bash "$hooks/scan-secrets.sh" >/dev/null 2>&1 \
+    || env_bad="$env_bad ${ex#"$repo_root/"}(scan-secrets)"
+done < <(cd "$repo_root" && git ls-files '*.env.example' | sed "s|^|$repo_root/|")
+if [ -z "$env_bad" ]; then
+  record "GT-020-env-hygiene" pass "no tracked .env; every .env.example is placeholder-only"
+else
+  record "GT-020-env-hygiene" fail "credential hygiene:$env_bad"
+fi
+
+# ---- GT-021-automation-capped: a capability ships with its cap -------------------------
+# Dependency scanning went live in #42 and opened 37 PRs in minutes, 31 of which would each
+# have broken the build, because one ecosystem had no open-pull-requests-limit (#78). Every
+# ecosystem declares one or this fails.
+dbot="$repo_root/.github/dependabot.yml"
+if [ -f "$dbot" ]; then
+  eco="$(grep -c 'package-ecosystem' "$dbot" || true)"
+  lim="$(grep -c 'open-pull-requests-limit' "$dbot" || true)"
+  if [ "$eco" -gt 0 ] && [ "$eco" -eq "$lim" ]; then
+    record "GT-021-automation-capped" pass "$eco ecosystems, $lim capped"
+  else
+    record "GT-021-automation-capped" fail "$eco ecosystems but only $lim capped"
+  fi
+else
+  record "GT-021-automation-capped" fail "no root dependabot.yml"
+fi
+
+# ---- GT-022-progress-dated: nothing ticked without a date ------------------------------
+# Four PROGRESS lines went stale in a single day, and the CI line was ticked while three of its
+# six checks did not exist. A tick with no date cannot be audited.
+undated="$(grep -nE '^- \[x\]' "$repo_root/docs/department/PROGRESS.md" \
+           | grep -vE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | cut -d: -f1 | tr '\n' ' ' || true)"
+if [ -z "${undated// /}" ]; then
+  record "GT-022-progress-dated" pass "every [x] in PROGRESS.md carries a date"
+else
+  record "GT-022-progress-dated" fail "undated ticks at line(s):$undated"
+fi
+
+# ---- GT-023-links-resolve: no link to a document that does not exist -------------------
+# PROGRESS alone links a dozen files. A governance set whose cross-references rot is worse than
+# one with none, because it still reads as authoritative.
+link_bad=""
+while IFS= read -r md; do
+  [ -z "$md" ] && continue
+  dir="$(dirname "$md")"
+  # Relative targets only: skip http(s), mailto and pure anchors; strip any #fragment.
+  while IFS= read -r target; do
+    [ -z "$target" ] && continue
+    case "$target" in http*|mailto:*|\#*) continue ;; esac
+    [ -e "$dir/${target%%#*}" ] || link_bad="$link_bad ${md#"$repo_root/"}->$target"
+  done < <(grep -oE '\]\([^)]+\)' "$md" | sed 's/^](//; s/)$//')
+done < <(cd "$repo_root" && git ls-files 'docs/*.md' | sed "s|^|$repo_root/|")
+if [ -z "$link_bad" ]; then
+  record "GT-023-links-resolve" pass "every relative link under docs/ resolves"
+else
+  record "GT-023-links-resolve" fail "broken link(s):$link_bad"
+fi
+
+# ---- GT-024-spec-status: build only from an approved spec ------------------------------
+# "Work from an approved spec; if none exists, stop and ask" is unenforceable if a spec can
+# carry no status at all.
+spec_bad=""
+while IFS= read -r s; do
+  [ -z "$s" ] && continue
+  grep -qE 'Status:?\**:? *\**(Draft|Approved|Shipped)' "$s" \
+    || spec_bad="$spec_bad ${s#"$repo_root/"}"
+done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md' | sed "s|^|$repo_root/|")
+if [ -z "$spec_bad" ]; then
+  record "GT-024-spec-status" pass "every spec declares Draft/Approved/Shipped"
+else
+  record "GT-024-spec-status" fail "spec without a status:$spec_bad"
+fi
+
+# ---- GT-026-compose-ordering: nothing starts before what it depends on -----------------
+# The db healthcheck proves master accepts connections; the user database can still be
+# RECOVERING. migrate waits on db being healthy, api waits on migrate having completed.
+ord_bad=""
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  rel="${c#"$repo_root/"}"
+  grep -q 'condition: service_healthy' "$c" || ord_bad="$ord_bad $rel(no service_healthy)"
+  grep -q 'condition: service_completed_successfully' "$c" \
+    || ord_bad="$ord_bad $rel(migrate not awaited)"
+done < <(cd "$repo_root" && git ls-files 'products/*/docker-compose.yml' | sed "s|^|$repo_root/|")
+if [ -z "$ord_bad" ]; then
+  record "GT-026-compose-ordering" pass "every stack waits for db health and migrations"
+else
+  record "GT-026-compose-ordering" fail "startup ordering:$ord_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------
