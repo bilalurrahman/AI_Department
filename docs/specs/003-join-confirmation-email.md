@@ -2,6 +2,7 @@
 
 Status: Shipped
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
+Ticket: none (direct owner request, 2026-11-29)
 
 > Approved by the owner on 2026-11-29. Builds on the shipped Waitlist vertical (spec 002, PRs #12–#16).
 > **Shipped (no-cloud slice):** `IEmailSender` + logging sender, the `WaitlistConfirmation` composer,

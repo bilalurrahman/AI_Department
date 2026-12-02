@@ -2,6 +2,7 @@
 
 Status: Shipped
 Owner: bilal   Product: Songs   Date: 2026-11-29
+Ticket: #24 (<https://github.com/bilalurrahman/AI_Department/issues/24>)
 
 > **Approved by the owner on 2026-11-29. Slice 1 (backend core) is shipped:** `ISongSearch` with the
 > iTunes provider and the pure `ITunesMapping`, the in-memory favourites store, and the four

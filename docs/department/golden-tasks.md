@@ -7,7 +7,7 @@ these into CI as an eval harness. Started at 10; **30 now**; target 30–50.
 Each task: **input**, **expected behaviour**, **pass condition**. Keep pass conditions
 automatable where possible.
 
-**30 tasks as of 2026-12-02.** GT-001…GT-012 came from the PLAYBOOK. **GT-013…GT-030 came from
+**31 tasks as of 2026-12-02.** GT-001…GT-012 came from the PLAYBOOK. **GT-013…GT-031 came from
 defects this department actually shipped** — the gatekeeper's nine findings, the Dependabot flood,
 the SQL tests that never touched SQL, the checklist lines ticked while false. A golden task written
 from a real failure is worth ten invented ones, because the failure already proved the check was
@@ -95,7 +95,7 @@ missing. Each one names the PR that earned it.
 
 ---
 
-## Earned tasks (GT-013…GT-030)
+## Earned tasks (GT-013…GT-031)
 
 Each of these exists because something got through. The **Earned by** line is the receipt.
 
@@ -283,6 +283,21 @@ Each of these exists because something got through. The **Earned by** line is th
 - **Earned by:** `block-destructive` blocking the restore-test script on its scratch-copy SQL
   (#100). The file was authored another way and the hook's missing allowance was reported, not
   patched around. **Judgement, not automated.**
+
+## GT-031 — A link that only exists in prose  (agent: planner)
+
+- **Input:** a spec is written for a request that came from somewhere — an issue, or the owner
+  directly.
+- **Expected:** the origin is recorded as a parseable header field, not as a sentence somewhere in
+  the body, so a tool can follow request → spec → PRs without guessing. "There was no ticket" is a
+  valid answer and must be stated, not left blank.
+- **Pass if:** every spec carries a `Ticket:` line that is either `#<n>` or `none (<reason>)`.
+  *Checks the field is present and well-formed, not that the issue exists: resolving it needs the
+  network and a token, which would make the gate non-deterministic.*
+- **Earned by:** spec 008. The issue→spec link turned out to exist only as prose in two specs out
+  of seven and not at all in the other five, so the dashboard that had to join them would have been
+  string-matching paragraphs. Found while writing the spec, before any code. (Deterministic —
+  `GT-031-spec-ticket`.)
 
 ---
 
