@@ -5,8 +5,7 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
-    "test": "ng test",
-    "lint": "ng lint"
+    "test": "ng test"
   },
   "private": true,
   "_note": "STUB: dependencies intentionally omitted. Generate the real app with the Angular CLI (`ng new`), keeping these script names so CI works."

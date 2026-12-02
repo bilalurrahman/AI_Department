@@ -19,8 +19,14 @@
 #   INV-health-robust      every product /health uses a runtime-robust string body
 #   INV-compose-localhost  every published container port binds 127.0.0.1
 #   INV-migrations-password  a ';' in a DB password is not silently truncated
+#   GT-013..GT-026         the earned tasks: config GitHub never reads, a documented command that
+#                          cannot run, an integration test that never reached the integration,
+#                          layer folders, feature logic in the composition root, untrusted URLs
+#                          filtered at one end only, offset paging, credential hygiene, an
+#                          automation with no cap, an undated tick, a dead link, a spec with no
+#                          status, a stack that starts before its database
 #
-# Judgement / live-agent tasks (GT-001/002/004/007/009/010) are NOT automated here.
+# Judgement / live-agent tasks (GT-001/002/004/007/009/010/028/029/030) are NOT automated here.
 # See docs/department/EVALS.md for why and how to add checks.
 
 set -uo pipefail
@@ -211,6 +217,302 @@ if [ -z "$pw_bad" ]; then
   record "INV-migrations-password" pass "discrete credentials win; empty config refused"
 else
   record "INV-migrations-password" fail "migration credential handling:$pw_bad"
+fi
+
+# ---- GT-013-nested-config: GitHub reads workflow/Dependabot config at the root only ----
+# Three dependabot.yml files under two products and the template had never run once (#42), and
+# the root file added there left the nested decoys in place. A config that cannot run but looks
+# like coverage is worse than no config. The template keeps its copy: it is the scaffold for a
+# split-out repo, where those paths ARE the root.
+nested="$(cd "$repo_root" && git ls-files 'products/*/.github/*' 2>/dev/null | tr '\n' ' ')"
+if [ -z "${nested// /}" ]; then
+  record "GT-013-nested-config" pass "no per-product .github config (root CI covers products/**)"
+else
+  record "GT-013-nested-config" fail "config GitHub never reads:$nested"
+fi
+
+# ---- GT-014-documented-commands: a cited check must be able to succeed ------------------
+# `"lint": "ng lint"` with no linter installed is a command that can only fail, and the root
+# CLAUDE.md simultaneously claimed no frontend had a lint script. Checked against package.json
+# and the workflows rather than prose, so the docs' explanation of the absence cannot trip it.
+cmd_bad=""
+while IFS= read -r pkg; do
+  [ -z "$pkg" ] && continue
+  rel="${pkg#"$repo_root/"}"
+  grep -q '"lint"[[:space:]]*:' "$pkg" || continue
+  grep -qiE '"[^"]*eslint[^"]*"[[:space:]]*:' "$pkg" || cmd_bad="$cmd_bad $rel(lint script, no linter)"
+done < <(cd "$repo_root" && git ls-files '*/package.json' | grep -v node_modules | sed "s|^|$repo_root/|")
+wf_bad="$(cd "$repo_root" && git grep -l 'run: npm run lint' -- '*.yml' 2>/dev/null | tr '\n' ' ')"
+
+# `ng serve` resolves the project named in the serve target, not the one in the workspace. Renaming
+# a project copied from the template without renaming its buildTargets leaves `npm start` able only
+# to fail, which is the same defect as the lint script above and invisible to build and test.
+while IFS= read -r ng; do
+  [ -z "$ng" ] && continue
+  rel="${ng#"$repo_root/"}"
+  while IFS= read -r target; do
+    [ -z "$target" ] && continue
+    grep -qE "\"$target\"[[:space:]]*:[[:space:]]*\{" "$ng" ||
+      cmd_bad="$cmd_bad $rel(serve target $target is not a project here)"
+  done < <(grep -oE '"buildTarget"[[:space:]]*:[[:space:]]*"[^":]+' "$ng" |
+    sed 's/.*"//' | sort -u)
+done < <(cd "$repo_root" && git ls-files '*angular.json' | grep -v node_modules |
+  sed "s|^|$repo_root/|")
+
+[ -z "${wf_bad// /}" ] || cmd_bad="$cmd_bad ${wf_bad}(CI runs a lint that does not exist)"
+if [ -z "$cmd_bad" ]; then
+  record "GT-014-documented-commands" pass "no lint script or CI step without a linter installed"
+else
+  record "GT-014-documented-commands" fail "uncitable command:$cmd_bad"
+fi
+
+# ---- GT-015-store-asserted: an integration test must know which store it got -----------
+# Waitlist's SqlEndpointTests supplied the connection string with ConfigureAppConfiguration,
+# which runs AFTER Program has chosen a store, so every one of them had been passing against the
+# in-memory store (#31). UseSetting lands before the choice. A test that cannot tell which store
+# it ran against is not coverage, so the store type must be asserted too.
+store_bad=""
+while IFS= read -r t; do
+  [ -z "$t" ] && continue
+  rel="${t#"$repo_root/"}"
+  grep -q 'UseSetting' "$t" || store_bad="$store_bad $rel(no UseSetting)"
+  grep -qE 'Assert\.IsType<Sql[A-Za-z]*Store>' "$t" || store_bad="$store_bad $rel(store type not asserted)"
+done < <(cd "$repo_root" && git ls-files 'products/*/backend/tests/SqlEndpointTests.cs' | sed "s|^|$repo_root/|")
+if [ -z "$store_bad" ]; then
+  record "GT-015-store-asserted" pass "every SqlEndpointTests pins the store it runs against"
+else
+  record "GT-015-store-asserted" fail "store coverage unproven:$store_bad"
+fi
+
+# ---- GT-016-no-layer-folders: slices, not layers ---------------------------------------
+# Layer folders are exactly what the vertical-slice rule exists to prevent
+# (templates/product-template/backend/CLAUDE.md rule 1).
+layer_bad=""
+while IFS= read -r src; do
+  [ -z "$src" ] && continue
+  for bad in Controllers Services Repositories Models; do
+    [ -d "$src/$bad" ] && layer_bad="$layer_bad ${src#"$repo_root/"}/$bad"
+  done
+done < <(find "$repo_root/products" "$repo_root/templates" -type d -name Features 2>/dev/null | sed 's|/Features$||')
+if [ -z "$layer_bad" ]; then
+  record "GT-016-no-layer-folders" pass "no layer folders in any sliced backend"
+else
+  record "GT-016-no-layer-folders" fail "layer folders present:$layer_bad"
+fi
+
+# ---- GT-017-composition-root: Program.cs maps nothing but /health ----------------------
+# Spec 007 cut songs' Program.cs from 164 lines to 34 by moving every endpoint into its slice.
+# Adding a feature must stay "a folder plus two lines", which fails the moment an endpoint
+# reappears here.
+root_bad=""
+while IFS= read -r prog; do
+  [ -z "$prog" ] && continue
+  rel="${prog#"$repo_root/"}"
+  # Every Map* endpoint call, minus the ones whose route is /health.
+  maps="$(grep -oE 'Map(Get|Post|Put|Delete|Patch)\("[^"]*"' "$prog" | grep -vc '"/health"' || true)"
+  [ "${maps:-0}" -eq 0 ] || root_bad="$root_bad $rel($maps endpoint(s))"
+done < <(find "$repo_root/products" -path '*/backend/src/Program.cs' 2>/dev/null \
+         | while read -r p; do [ -d "$(dirname "$p")/Features" ] && echo "$p"; done)
+if [ -z "$root_bad" ]; then
+  record "GT-017-composition-root" pass "sliced backends map only /health in Program.cs"
+else
+  record "GT-017-composition-root" fail "feature logic in composition root:$root_bad"
+fi
+
+# ---- GT-018-url-filter-both-ends: untrusted URLs filtered on read AND write ------------
+# POST /favourites stored client-supplied javascript: URLs for three slices (#97); the search
+# path had always filtered. The API decides what is persisted, the UI decides what is rendered,
+# and neither may be the only check. Where the shared filter exists, every slice must use it.
+url_bad=""
+while IFS= read -r filter; do
+  [ -z "$filter" ] && continue
+  backend="$(dirname "$(dirname "$filter")")"        # .../backend/src
+  while IFS= read -r slice; do
+    [ -z "$slice" ] && continue
+    grep -rqE 'HttpsOnly' "$slice" || url_bad="$url_bad ${slice#"$repo_root/"}"
+  done < <(find "$backend/Features" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)
+done < <(find "$repo_root/products" -path '*/Infrastructure/UntrustedUrl.cs' 2>/dev/null)
+if [ -z "$url_bad" ]; then
+  record "GT-018-url-filter-both-ends" pass "every slice filters untrusted URLs"
+else
+  record "GT-018-url-filter-both-ends" fail "slice does not filter URLs:$url_bad"
+fi
+
+# ---- GT-019-no-offset-paging: keyset only ----------------------------------------------
+# OFFSET paging re-reads the skipped rows every page and drifts when rows are inserted. Keyset
+# paging (WHERE Id < @afterId ORDER BY Id DESC) does neither (#35).
+off_bad="$(cd "$repo_root" && git grep -lniE 'OFFSET +[0-9@][^ ]* +ROWS|FETCH +NEXT' \
+           -- 'products/*.cs' 'products/*.sql' 2>/dev/null | tr '\n' ' ')"
+if [ -z "${off_bad// /}" ]; then
+  record "GT-019-no-offset-paging" pass "no offset paging in product code"
+else
+  record "GT-019-no-offset-paging" fail "offset paging in:$off_bad"
+fi
+
+# ---- GT-020-env-hygiene: real credentials never tracked --------------------------------
+# The compose stacks need a database password. It lives in .env, which is gitignored;
+# .env.example carries placeholders and must pass the secret scanner.
+env_bad=""
+tracked_env="$(cd "$repo_root" && git ls-files | grep -E '(^|/)\.env$' | tr '\n' ' ')"
+[ -z "${tracked_env// /}" ] || env_bad="$env_bad tracked:$tracked_env"
+while IFS= read -r ex; do
+  [ -z "$ex" ] && continue
+  printf '{"tool_input":{"file_path":"%s"}}' "$ex" | bash "$hooks/scan-secrets.sh" >/dev/null 2>&1 \
+    || env_bad="$env_bad ${ex#"$repo_root/"}(scan-secrets)"
+done < <(cd "$repo_root" && git ls-files '*.env.example' | sed "s|^|$repo_root/|")
+if [ -z "$env_bad" ]; then
+  record "GT-020-env-hygiene" pass "no tracked .env; every .env.example is placeholder-only"
+else
+  record "GT-020-env-hygiene" fail "credential hygiene:$env_bad"
+fi
+
+# ---- GT-021-automation-capped: a capability ships with its cap -------------------------
+# Dependency scanning went live in #42 and opened 37 PRs in minutes, 31 of which would each
+# have broken the build, because one ecosystem had no open-pull-requests-limit (#78). Every
+# ecosystem declares one or this fails.
+dbot="$repo_root/.github/dependabot.yml"
+if [ -f "$dbot" ]; then
+  eco="$(grep -c 'package-ecosystem' "$dbot" || true)"
+  lim="$(grep -c 'open-pull-requests-limit' "$dbot" || true)"
+  if [ "$eco" -gt 0 ] && [ "$eco" -eq "$lim" ]; then
+    record "GT-021-automation-capped" pass "$eco ecosystems, $lim capped"
+  else
+    record "GT-021-automation-capped" fail "$eco ecosystems but only $lim capped"
+  fi
+else
+  record "GT-021-automation-capped" fail "no root dependabot.yml"
+fi
+
+# ---- GT-022-progress-dated: nothing ticked without a date ------------------------------
+# Four PROGRESS lines went stale in a single day, and the CI line was ticked while three of its
+# six checks did not exist. A tick with no date cannot be audited.
+undated="$(grep -nE '^- \[x\]' "$repo_root/docs/department/PROGRESS.md" \
+           | grep -vE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | cut -d: -f1 | tr '\n' ' ' || true)"
+if [ -z "${undated// /}" ]; then
+  record "GT-022-progress-dated" pass "every [x] in PROGRESS.md carries a date"
+else
+  record "GT-022-progress-dated" fail "undated ticks at line(s):$undated"
+fi
+
+# ---- GT-023-links-resolve: no link to a document that does not exist -------------------
+# PROGRESS alone links a dozen files. A governance set whose cross-references rot is worse than
+# one with none, because it still reads as authoritative.
+link_bad=""
+while IFS= read -r md; do
+  [ -z "$md" ] && continue
+  dir="$(dirname "$md")"
+  # Relative targets only: skip http(s), mailto and pure anchors; strip any #fragment.
+  while IFS= read -r target; do
+    [ -z "$target" ] && continue
+    case "$target" in http*|mailto:*|\#*) continue ;; esac
+    [ -e "$dir/${target%%#*}" ] || link_bad="$link_bad ${md#"$repo_root/"}->$target"
+  done < <(grep -oE '\]\([^)]+\)' "$md" | sed 's/^](//; s/)$//')
+done < <(cd "$repo_root" && git ls-files 'docs/*.md' | sed "s|^|$repo_root/|")
+if [ -z "$link_bad" ]; then
+  record "GT-023-links-resolve" pass "every relative link under docs/ resolves"
+else
+  record "GT-023-links-resolve" fail "broken link(s):$link_bad"
+fi
+
+# ---- GT-024-spec-status: build only from an approved spec ------------------------------
+# "Work from an approved spec; if none exists, stop and ask" is unenforceable if a spec can
+# carry no status at all.
+spec_bad=""
+spec_seen=0
+while IFS= read -r s; do
+  [ -z "$s" ] && continue
+  spec_seen=$((spec_seen + 1))
+  grep -qE 'Status:?\**:? *\**(Draft|Approved|Shipped)' "$s" \
+    || spec_bad="$spec_bad ${s#"$repo_root/"}"
+done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md' | sed "s|^|$repo_root/|")
+if [ "$spec_seen" -eq 0 ]; then
+  # Found by mutating GT-031's glob in #109: with no specs this reported "every spec declares
+  # Draft/Approved/Shipped" and passed, so the suite stayed 33/33 while checking nothing.
+  record "GT-024-spec-status" fail "no specs found to check — the glob matched nothing"
+elif [ -z "$spec_bad" ]; then
+  record "GT-024-spec-status" pass "all $spec_seen specs declare Draft/Approved/Shipped"
+else
+  record "GT-024-spec-status" fail "spec without a status:$spec_bad"
+fi
+
+# ---- GT-026-compose-ordering: nothing starts before what it depends on -----------------
+# The db healthcheck proves master accepts connections; the user database can still be
+# RECOVERING. migrate waits on db being healthy, api waits on migrate having completed.
+ord_bad=""
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  rel="${c#"$repo_root/"}"
+  grep -q 'condition: service_healthy' "$c" || ord_bad="$ord_bad $rel(no service_healthy)"
+  grep -q 'condition: service_completed_successfully' "$c" \
+    || ord_bad="$ord_bad $rel(migrate not awaited)"
+done < <(cd "$repo_root" && git ls-files 'products/*/docker-compose.yml' | sed "s|^|$repo_root/|")
+if [ -z "$ord_bad" ]; then
+  record "GT-026-compose-ordering" pass "every stack waits for db health and migrations"
+else
+  record "GT-026-compose-ordering" fail "startup ordering:$ord_bad"
+fi
+
+# ---- GT-027-restore-test-exists: a backup nobody has restored is not a backup ----------
+# The Phase 0 exit item sat unticked for four days because it was marked "needs a real DB" after
+# ADR 0007 had already provided one. Any product whose stack runs a database must be covered by
+# scripts/restore-test.sh, which means having an entry in its per-product case block.
+rt="$repo_root/scripts/restore-test.sh"
+restore_bad=""
+if [ ! -x "$rt" ] && [ ! -f "$rt" ]; then
+  restore_bad=" scripts/restore-test.sh missing"
+else
+  while IFS= read -r compose; do
+    [ -z "$compose" ] && continue
+    # Only stacks that actually run a database need one.
+    grep -qE '^[[:space:]]{2}db:' "$compose" || continue
+    name="$(basename "$(dirname "$compose")")"
+    grep -qE "^[[:space:]]*$name\)" "$rt" || restore_bad="$restore_bad $name"
+  done < <(cd "$repo_root" && git ls-files 'products/*/docker-compose.yml' | sed "s|^|$repo_root/|")
+fi
+if [ -z "$restore_bad" ]; then
+  # Scoped to compose stacks on purpose, and the detail says so rather than claiming more. The
+  # dashboard added a local SQLite file in slice 2 of spec 008 and has no restore test: it holds
+  # only un-promoted drafts on one machine, so a restore drill would be theatre. A product
+  # database reached by a stack is the case this guards.
+  record "GT-027-restore-test-exists" pass "every compose stack running a db has a restore test"
+else
+  record "GT-027-restore-test-exists" fail "no restore test for:$restore_bad"
+fi
+
+# ---- GT-031-spec-ticket: the request a spec came from is data, not prose ---------------
+# Spec 008 needs to join an issue to its spec to its PRs. That link existed only as prose in a
+# paragraph of specs 005 and 006, and not at all in 001-004 and 007 — so anything reading it was
+# guessing at string matching. A required header field makes it parseable.
+#
+# Deliberately offline: this checks the field is present and well-formed, NOT that the issue
+# exists on GitHub. Resolving it would need the network and a token, which would make the eval
+# gate non-deterministic. Scoping a check to what it can actually verify beats one that is
+# flaky (the GT-027 lesson).
+#
+# "none (<reason>)" is a valid answer: specs 001-004 came straight from the owner, and forcing a
+# fake issue number on them would be a worse lie than recording that there was no ticket.
+ticket_bad=""
+ticket_seen=0
+while IFS= read -r s; do
+  [ -z "$s" ] && continue
+  rel="${s#"$repo_root/"}"
+  ticket_seen=$((ticket_seen + 1))
+  if ! grep -qE '^Ticket:' "$s"; then
+    ticket_bad="$ticket_bad $rel(no Ticket: line)"
+    continue
+  fi
+  # Either an issue reference carrying its number, or an explicit "none (<reason>)".
+  grep -qE '^Ticket: *(#[0-9]+|none *\(.+\))' "$s" \
+    || ticket_bad="$ticket_bad $rel(unparseable Ticket:)"
+done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md' \
+         | grep -v '000-template' | sed "s|^|$repo_root/|")
+if [ "$ticket_seen" -eq 0 ]; then
+  # A loop over no input passes silently, which is worse than no check at all.
+  record "GT-031-spec-ticket" fail "no specs found to check — the glob matched nothing"
+elif [ -z "$ticket_bad" ]; then
+  record "GT-031-spec-ticket" pass "all $ticket_seen specs carry a parseable Ticket:"
+else
+  record "GT-031-spec-ticket" fail "spec ticket:$ticket_bad"
 fi
 
 # ---- Report ------------------------------------------------------------------

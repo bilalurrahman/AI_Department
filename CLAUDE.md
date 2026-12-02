@@ -46,9 +46,13 @@ and those decisions exist. Install the plugin: `plugins/department/README.md`.
 
 - Build: `dotnet build` (backend), `npm run build` (frontend) — see template READMEs
 - Test: `dotnet test`, `npm test`
-- Lint: `dotnet format --verify-no-changes` (per csproj — the products have no `.sln`). **No
-  frontend has a `lint` script**; Angular 19 ships no linter and none was added, so `npm run lint`
-  does not exist. Do not cite it as a check until it does.
+- Lint: `dotnet format --verify-no-changes` (per csproj — the products have no `.sln`). **There is
+  no frontend linting.** Angular 19 ships no linter and none was added, so `npm run lint` is not a
+  check in any frontend. Do not cite it until a linter is actually installed.
+  *Corrected 2026-12-02: this line previously said no frontend had a `lint` script. Two did —
+  `products/shortener/frontend` and the template — both `"lint": "ng lint"` with no
+  `@angular-eslint` installed, so the script could only fail. The scripts were removed rather than
+  left as a command that cannot run. Pinned by `GT-014-documented-commands`.*
 - Run locally: see `templates/product-template/README.md`
 
 ## Architecture
@@ -98,6 +102,11 @@ them with the template. Read that file before writing backend code. In summary:
   separate handlers. A query handler never writes.
 - **MediatR.** Endpoints dispatch a request to its handler through MediatR and do nothing else;
   cross-cutting behaviour (validation, logging) belongs in a pipeline behaviour, not in the endpoint.
+  **Exempt: department tooling** — an app whose users are the department itself and that ships no
+  feature outside it, currently only `products/dashboard`. It keeps slices and CQRS and skips
+  MediatR, because it has no cross-cutting behaviour for a pipeline to hold.
+  [ADR 0008](docs/adr/0008-department-tooling-exempt-from-mediatr.md). Do not "fix" that omission;
+  the exemption does **not** extend to any product.
 
 **Where the code actually stands:** only `products/songs/backend` is in vertical slices
 (spec 007) — and it has **no CQRS and no MediatR yet**; its endpoints call services directly.
