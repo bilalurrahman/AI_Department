@@ -1,12 +1,14 @@
 # Spec 009: Angular 19 → 20, and splitting Dependabot #93
 
-Status: Draft
+Status: Approved
 Owner: bilal   Product: all   Date: 2026-12-03
 Ticket: #93 (<https://github.com/bilalurrahman/AI_Department/pull/93>)
 
 > **Owner decision, 2026-12-03, at this spec's open question:** stay on Angular **20**, and split
-> #93 so `zone.js` waits. Angular 21 is not in scope. This spec is still `Draft` — the decision
-> answered the version question, it did not approve the plan below.
+> #93 so `zone.js` waits. Angular 21 is not in scope.
+>
+> **Approved by the owner in chat on 2026-12-03.** The build is a separate PR; this spec is the
+> thing it works from.
 
 ## Problem
 
@@ -188,11 +190,14 @@ upgrade is exactly what an edited test would conceal.
   including security fixes, and nothing fails to remind anyone. Mitigations, all three required:
   the comment names its trigger (req 3), an ADR records it (req 7), and the range is `>=0.16.0`
   rather than an exact pin so `0.15.x` patches still arrive.
-- **Karma is on its way out.** Angular is moving its default test runner away from Karma, and
-  `karma-jasmine-html-reporter` is in the bump list. If Angular 20's `ng update` drops the Karma
-  builder, the test runner changes and that is no longer this spec — it would be a
-  test-infrastructure change touching all 89 tests. **Answer this by running `ng update` on one
-  frontend before committing to the plan**, and report back if it happens.
+- **Karma is on its way out — but not in this step. Answered 2026-12-03, before approval.**
+  `@angular-devkit/build-angular@20.3.x` still declares `karma: ^6.3.0` as an optional peer
+  dependency, so the Karma builder is intact in Angular 20, and all three frontends are on
+  `karma@~6.4.0`, which satisfies it. The test runner does not change and all 89 tests keep their
+  current harness. Read from registry metadata rather than by running the upgrade, which is
+  cheaper and gave a definite answer. **This is a reprieve, not a resolution:** Angular is still
+  moving off Karma, so the step after this one may well have to deal with it — and that will be a
+  test-infrastructure change touching all 89 tests, not a dependency bump.
 - **The Node pin moves two CI jobs' base image.** `node:22-alpine` is a different image, so the
   `images` and `smoke` jobs are genuinely re-exercised.
 - **One major on a repo with no branch protection.** Nobody but the owner reviews this. Mitigation:
