@@ -35,11 +35,25 @@ public sealed class RepoFilesTests : IDisposable
 
     [Theory]
     [InlineData("/etc/passwd")]
-    [InlineData(@"C:\Windows\win.ini")]
     [InlineData("")]
     [InlineData("   ")]
     public void Refuses_an_absolute_or_empty_path(string relative) =>
         Assert.Null(new RepoFiles(_root).Resolve(relative));
+
+    // A Windows drive path is rooted on Windows and an ordinary (if odd) filename on Linux, so
+    // asserting null here passed locally and failed CI on #110. What must hold on both platforms
+    // is the guarantee itself: whatever comes back never leaves the root.
+    [Theory]
+    [InlineData(@"C:\Windows\win.ini")]
+    [InlineData(@"\\server\share\x.txt")]
+    public void Never_escapes_the_root_for_a_windows_style_path(string relative)
+    {
+        var resolved = new RepoFiles(_root).Resolve(relative);
+        if (resolved is not null)
+        {
+            Assert.StartsWith(Path.GetFullPath(_root), resolved, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 
     // A sibling directory whose name starts with the root's name passes a naive prefix check.
     [Fact]
