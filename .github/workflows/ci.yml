@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [waitlist, songs]
+        product: [waitlist, songs, dashboard]
     defaults:
       run:
         working-directory: products/${{ matrix.product }}/frontend
@@ -137,6 +137,12 @@ jobs:
       - name: Unit tests (headless)
         run: npm test -- --watch=false
 
+  # `products/dashboard` is absent from `smoke` and `images` on purpose, not by oversight: it has
+  # no Dockerfile and no compose stack. Its job is reading the git working tree and calling `gh` as
+  # the owner, so containerising it would mean bind-mounting the repository and injecting a token —
+  # more attack surface for no gain (spec 008, "Why there is no container"). It is covered by
+  # `lint`, `dotnet` and `frontend`.
+  #
   # Container images for the local deployments (spec 005 for waitlist, spec 006 for songs). Build
   # only — there is no registry yet, so nothing is pushed; this exists so a broken Dockerfile fails
   # the PR. One matrix leg per product that ships a compose stack.

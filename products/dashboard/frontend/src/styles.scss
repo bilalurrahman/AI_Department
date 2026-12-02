@@ -1,0 +1,124 @@
+/* Light and dark both come from the same tokens, so the dashboard follows the OS rather than
+   picking a theme the owner did not ask for. */
+:root {
+  --bg: #ffffff;
+  --fg: #16181d;
+  --muted: #6b7280;
+  --line: #e4e6eb;
+  --panel: #fafbfc;
+  --hover: #f3f4f6;
+  --accent: #2563eb;
+  --ok: #15803d;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --bad: #b91c1c;
+  --bad-bg: #fef2f2;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --fg: #e6e8ec;
+    --muted: #9099a8;
+    --line: #272b33;
+    --panel: #15181e;
+    --hover: #1b1f26;
+    --accent: #60a5fa;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --warn-bg: #1f1a0d;
+    --bad: #f87171;
+    --bad-bg: #1f1313;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+a { color: var(--accent); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Page-level presentation shared by every section. These live here rather than in the component
+   stylesheet because they are not component-specific — and because one component rendering the
+   whole page would otherwise carry the entire UI's CSS past the per-component budget. */
+
+.sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.875rem; }
+
+.empty { color: var(--muted); font-size: 0.875rem; }
+
+.section {
+  margin: 2rem 0 0.75rem;
+  font-size: 1rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.section .count { font-weight: 400; color: var(--muted); font-size: 0.8125rem; }
+
+.banner {
+  margin: 1rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid;
+  font-size: 0.875rem;
+}
+.banner.bad { border-color: var(--bad); background: var(--bad-bg); }
+.banner.warn { border-color: var(--warn); background: var(--warn-bg); }
+.banner .detail {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.counters { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 1.25rem 0 0; }
+
+.counter {
+  flex: 1 1 6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  background: var(--panel);
+}
+.counter .n { display: block; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.counter .l {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.counter.bad { border-color: var(--bad); }
+.counter.bad .n { color: var(--bad); }
+
+.badge {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.badge.ok { border-color: var(--ok); color: var(--ok); }
+.badge.bad { border-color: var(--bad); color: var(--bad); }
+.badge.warn { border-color: var(--warn); color: var(--warn); }
+.badge.unknown { color: var(--muted); }
+
+.foot {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

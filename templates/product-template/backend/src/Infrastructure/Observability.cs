@@ -58,6 +58,22 @@ public static class Observability
 
     internal static string TraceId(HttpContext ctx) =>
         Activity.Current?.TraceId.ToString() ?? ctx.TraceIdentifier;
+
+    /// <summary>
+    /// A request path with control characters removed, for a log line.
+    /// </summary>
+    /// <remarks>
+    /// `HttpRequest.Path` is percent-decoded, so `%0a` in a URL arrives as a real newline and
+    /// would end the log line early — the attacker then writes the rest of the file. Serilog's
+    /// named properties stop a format-string attack but not that, which is what CodeQL flagged on
+    /// PR #110. Truncated as well: a path is bounded in practice, a log line should be too.
+    /// </remarks>
+    internal static string SafePath(PathString path)
+    {
+        var value = path.HasValue ? path.Value! : "";
+        var clean = new string(value.Where(c => !char.IsControl(c)).ToArray());
+        return clean.Length <= 2048 ? clean : clean[..2048] + "…";
+    }
 }
 
 /// <summary>Records unhandled exceptions, then lets ProblemDetails write the response.</summary>
@@ -67,7 +83,8 @@ public sealed class UnhandledExceptionHandler(ILogger<UnhandledExceptionHandler>
     public ValueTask<bool> TryHandleAsync(HttpContext ctx, Exception ex, CancellationToken ct)
     {
         log.LogError(ex, "Unhandled exception on {Method} {Path} (trace {TraceId})",
-            ctx.Request.Method, ctx.Request.Path, Observability.TraceId(ctx));
+            ctx.Request.Method, Observability.SafePath(ctx.Request.Path),
+            Observability.TraceId(ctx));
 
         // false => the standard ProblemDetails 500 is returned. Deliberate: an exception message
         // can carry a schema name, a file path or a connection string, and the client gets none

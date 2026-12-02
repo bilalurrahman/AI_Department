@@ -1,0 +1,155 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { AppComponent } from './app.component';
+import { JourneyItem, JourneyView, ProductsView, DepartmentState } from './dashboard.service';
+
+function item(over: Partial<JourneyItem> = {}): JourneyItem {
+  return {
+    id: 'issue-24',
+    source: 'issue',
+    issueNumber: 24,
+    title: 'create an app to add favourite songs',
+    product: 'songs',
+    spec: null,
+    pulls: [],
+    furthest: 'Shipped',
+    stages: [
+      { stage: 'Request', reached: true, evidence: 'issue #24', caveat: null },
+      { stage: 'Analyze', reached: true, evidence: 'docs/specs/006-x.md — Shipped', caveat: null },
+      { stage: 'Build', reached: true, evidence: '1 pull request: #28', caveat: null },
+      { stage: 'Verify', reached: true, evidence: '1 merged, CI green', caveat: '`main` has no branch protection' },
+      { stage: 'Shipped', reached: true, evidence: 'says Shipped', caveat: null },
+    ],
+    ...over,
+  };
+}
+
+const emptyProducts: ProductsView = { products: [], orphans: [] };
+const emptyDepartment: DepartmentState = {
+  counts: { done: 0, partial: 0, todo: 0, total: 0, undated: 0 },
+  unfinished: [],
+  goldenTasks: 0,
+  error: null,
+};
+
+describe('AppComponent', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [AppComponent, HttpClientTestingModule] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function create(journey: JourneyView, products = emptyProducts, dept = emptyDepartment) {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/products').flush(products);
+    http.expectOne('/api/department').flush(dept);
+    http.expectOne('/api/journey').flush(journey);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  afterEach(() => http.verify());
+
+  it('loads all three views on start', () => {
+    const fixture = create({ items: [item()], gitHubAvailable: true, gitHubError: null });
+    expect(fixture.componentInstance.visibleItems().length).toBe(1);
+    expect(fixture.componentInstance.loading()).toBeFalse();
+  });
+
+  // The distinction the whole gitHubAvailable flag exists for. Rendering an empty list here would
+  // tell the owner there is no work, when the truth is that nothing could be asked.
+  it('says GitHub is unreachable instead of showing an empty list', () => {
+    const fixture = create({
+      items: [],
+      gitHubAvailable: false,
+      gitHubError: 'could not resolve host: github.com',
+    });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Could not reach GitHub');
+    expect(text).toContain('missing — not empty');
+    expect(text).toContain('could not resolve host: github.com');
+  });
+
+  it('shows unfinished work first', () => {
+    const fixture = create({
+      items: [item({ id: 'a', furthest: 'Shipped' }), item({ id: 'b', furthest: 'Analyze' })],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+
+    expect(fixture.componentInstance.visibleItems().map((i) => i.id)).toEqual(['b', 'a']);
+    expect(fixture.componentInstance.unfinishedCount()).toBe(1);
+  });
+
+  // A spec marked Shipped with no pull requests must not read as done. The stage is reached but
+  // stranded, and the UI has to distinguish the two.
+  it('marks a stage reached out of order as stranded, not complete', () => {
+    const stranded = item({
+      furthest: 'Analyze',
+      stages: [
+        { stage: 'Request', reached: true, evidence: 'issue #24', caveat: null },
+        { stage: 'Analyze', reached: true, evidence: 'spec', caveat: null },
+        { stage: 'Build', reached: false, evidence: 'no pull requests reference this', caveat: null },
+        { stage: 'Verify', reached: false, evidence: 'nothing to verify', caveat: null },
+        { stage: 'Shipped', reached: true, evidence: 'says Shipped', caveat: null },
+      ],
+    });
+    const fixture = create({ items: [stranded], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    expect(c.isReached(stranded, 'Shipped')).toBeFalse();
+    expect(c.isStranded(stranded, 'Shipped')).toBeTrue();
+    expect(c.isStranded(stranded, 'Analyze')).toBeFalse();
+  });
+
+  it('filters by product and resets the expanded row', () => {
+    const fixture = create({
+      items: [item({ id: 'a', product: 'songs' }), item({ id: 'b', product: 'waitlist' })],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+    const c = fixture.componentInstance;
+
+    c.toggle('a');
+    expect(c.expanded()).toBe('a');
+
+    c.select('waitlist');
+    expect(c.visibleItems().map((i) => i.id)).toEqual(['b']);
+    expect(c.expanded()).toBeNull();
+  });
+
+  // A capped run list means an old merge legitimately has no run. "no run found" is the honest
+  // label; "failed" would be a lie.
+  it('labels a missing run as not found rather than failed', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    expect(c.runLabel(null)).toBe('no run found');
+    expect(c.runClass(null)).toBe('unknown');
+    expect(c.runClass('failure')).toBe('bad');
+    expect(c.runClass('success')).toBe('ok');
+    expect(c.runClass('pending')).toBe('warn');
+  });
+
+  it('shows the caveat for a stage that has one', () => {
+    const fixture = create({ items: [item()], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    expect(c.caveats(item())).toContain('`main` has no branch protection');
+  });
+
+  it('tells the owner how to start the API when it is not running', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/products').error(new ProgressEvent('error'), { status: 0 });
+    http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/journey').error(new ProgressEvent('error'), { status: 0 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loadError()).toContain('dotnet run');
+    expect(fixture.componentInstance.loading()).toBeFalse();
+  });
+});

@@ -1,0 +1,193 @@
+<header class="top">
+  <div>
+    <h1>AI Department</h1>
+    <p class="sub">Every product and every piece of work, in the state the evidence says it is in.</p>
+  </div>
+  <button type="button" class="refresh" (click)="load()" [disabled]="loading()">
+    {{ loading() ? 'Loading…' : 'Refresh' }}
+  </button>
+</header>
+
+@if (loadError()) {
+  <p class="banner bad" role="alert">{{ loadError() }}</p>
+}
+
+<!-- Empty GitHub data and unreachable GitHub look identical unless this is said out loud. -->
+@if (journey() && !journey()!.gitHubAvailable) {
+  <p class="banner warn" role="status">
+    <strong>Could not reach GitHub.</strong>
+    Specs, products and the checklist below are read from disk and are current. Issues, pull
+    requests and run results are missing — not empty.
+    @if (journey()!.gitHubError) {
+      <span class="detail">{{ journey()!.gitHubError }}</span>
+    }
+  </p>
+}
+
+@if (department(); as dept) {
+  <section class="counters" aria-label="Department state">
+    <div class="counter"><span class="n">{{ dept.counts.done }}</span><span class="l">done</span></div>
+    <div class="counter"><span class="n">{{ dept.counts.partial }}</span><span class="l">partial</span></div>
+    <div class="counter"><span class="n">{{ dept.counts.todo }}</span><span class="l">todo</span></div>
+    <div class="counter"><span class="n">{{ dept.goldenTasks }}</span><span class="l">golden tasks</span></div>
+    @if (dept.counts.undated > 0) {
+      <div class="counter bad">
+        <span class="n">{{ dept.counts.undated }}</span><span class="l">ticked, undated</span>
+      </div>
+    }
+  </section>
+  @if (dept.error) {
+    <p class="banner bad">{{ dept.error }}</p>
+  }
+}
+
+<nav class="tabs" aria-label="Products">
+  <button type="button" [class.on]="selected() === null" (click)="select(null)">
+    Everything
+  </button>
+  @for (p of products()?.products ?? []; track p.name) {
+    <button type="button" [class.on]="selected() === p.name" (click)="select(p.name)">
+      {{ p.name }}
+      @if (p.isDepartmentTool) { <span class="tool" title="A department tool, not a product">tool</span> }
+    </button>
+  }
+</nav>
+
+@if (selected(); as name) {
+  @for (p of products()?.products ?? []; track p.name) {
+    @if (p.name === name) {
+      <section class="product">
+        <code>{{ p.path }}</code>
+        <ul class="facts">
+          @if (p.hasBackend) { <li>backend</li> }
+          @if (p.hasFrontend) { <li>frontend</li> }
+          @if (p.hasComposeStack) { <li>compose stack</li> } @else { <li class="off">no compose stack</li> }
+          @if (p.hasDatabase) {
+            <li>database</li>
+            @if (p.hasRestoreTest) { <li>restore test</li> } @else { <li class="bad">no restore test</li> }
+          }
+          @if (p.isDepartmentTool) {
+            <li class="tool">department tool — under products/ to inherit CI (spec 008)</li>
+          }
+        </ul>
+      </section>
+    }
+  }
+}
+
+<h2 class="section">
+  Work
+  <span class="count">{{ visibleItems().length }} items · {{ unfinishedCount() }} unfinished</span>
+</h2>
+
+@if (!loading() && visibleItems().length === 0) {
+  <p class="empty">Nothing here yet.</p>
+}
+
+<ul class="items">
+  @for (item of visibleItems(); track item.id) {
+    <li class="item" [class.shipped]="item.furthest === 'Shipped'">
+      <button type="button" class="row" (click)="toggle(item.id)"
+              [attr.aria-expanded]="expanded() === item.id">
+        <span class="id">
+          @if (item.issueNumber !== null) { #{{ item.issueNumber }} }
+          @else if (item.spec) { spec {{ item.spec.number }} }
+        </span>
+        <span class="title">{{ item.title }}</span>
+        <span class="product">{{ item.product }}</span>
+
+        <span class="pipeline" aria-hidden="true">
+          @for (stage of stageOrder; track stage) {
+            <span class="dot"
+                  [class.on]="isReached(item, stage)"
+                  [class.stranded]="isStranded(item, stage)"
+                  [title]="stage + ': ' + evidence(item, stage)"></span>
+          }
+        </span>
+        <span class="stage">{{ item.furthest }}</span>
+      </button>
+
+      @if (expanded() === item.id) {
+        <div class="detail-panel">
+          <ol class="stages">
+            @for (s of item.stages; track s.stage) {
+              <li [class.on]="isReached(item, s.stage)" [class.stranded]="isStranded(item, s.stage)">
+                <span class="name">{{ s.stage }}</span>
+                <span class="ev">{{ s.evidence }}</span>
+                @if (isStranded(item, s.stage)) {
+                  <span class="note">reached out of order — an earlier stage has no evidence</span>
+                }
+              </li>
+            }
+          </ol>
+
+          @if (item.spec; as spec) {
+            <p class="spec">
+              <code>{{ spec.path }}</code> — {{ spec.status }}
+              @if (!spec.hasTicketField) {
+                <span class="note">no Ticket: field — written before GT-031</span>
+              } @else if (spec.ticketNumber === null) {
+                <span class="note">no ticket: {{ spec.ticketNote }}</span>
+              }
+            </p>
+          }
+
+          @if (item.pulls.length > 0) {
+            <ul class="pulls">
+              @for (pr of item.pulls; track pr.number) {
+                <li>
+                  <a [href]="pr.url" target="_blank" rel="noopener noreferrer">#{{ pr.number }}</a>
+                  <span class="pr-title">{{ pr.title }}</span>
+                  <span class="badge" [class]="pr.merged ? 'ok' : 'warn'">
+                    {{ pr.merged ? 'merged' : 'open' }}
+                  </span>
+                  @if (pr.merged) {
+                    <span class="badge" [class]="runClass(pr.runConclusion)">
+                      {{ runLabel(pr.runConclusion) }}
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          <!-- A stage that overstates its certainty is the defect this view exists to avoid. -->
+          @for (caveat of caveats(item); track caveat) {
+            <p class="caveat">{{ caveat }}</p>
+          }
+        </div>
+      }
+    </li>
+  }
+</ul>
+
+@if ((products()?.orphans ?? []).length > 0) {
+  <section class="orphans">
+    <h2 class="section">Specs naming no known product</h2>
+    <p class="sub">Shown rather than dropped — a typo in a <code>Product:</code> header is otherwise invisible.</p>
+    <ul>
+      @for (s of products()!.orphans; track s.path) {
+        <li><code>{{ s.path }}</code> — <strong>{{ s.product }}</strong> ({{ s.status }})</li>
+      }
+    </ul>
+  </section>
+}
+
+@if (department()?.unfinished?.length) {
+  <section class="unfinished">
+    <h2 class="section">Department checklist — still open</h2>
+    <ul>
+      @for (c of department()!.unfinished; track c.text) {
+        <li>
+          <span class="badge" [class]="c.state === 'partial' ? 'warn' : 'unknown'">{{ c.state }}</span>
+          {{ c.text }}
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<footer class="foot">
+  Nothing here is stored. Every state is derived from an issue, a spec header, a pull request or a
+  workflow run, so this page cannot disagree with the repository.
+</footer>
