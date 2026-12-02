@@ -252,6 +252,90 @@
   </section>
 }
 
+@if (pipeline(); as pipe) {
+  <section class="pipeline-view">
+    <h2 class="section">
+      Pipeline
+      <!-- The branch is part of the claim. Found by running this against the repository: the
+           newest eval run was on a feature branch, and an unlabelled "eval gate: success" reads
+           as "the department's gate is green on main" when it is not. -->
+      @if (pipe.evalGate; as gate) {
+        <span class="badge" [class]="runStateClass(gate)">
+          eval gate: {{ runStateLabel(gate) }}@if (gate.branch) { on {{ gate.branch }} }
+        </span>
+      } @else {
+        <span class="badge unknown">eval gate: no recent run</span>
+      }
+    </h2>
+    <!-- What the window cannot see, said out loud: a gap here is not a green light. -->
+    <p class="sub">{{ pipe.window }}</p>
+
+    @if (pipe.workflows.length === 0) {
+      <p class="empty">
+        @if (pipe.gitHubAvailable) { No workflow run in the window. }
+        @else { Could not reach GitHub, so the runs are missing — not empty. }
+      </p>
+    }
+
+    <ul class="workflows">
+      @for (w of pipe.workflows; track w.name) {
+        <li>
+          <span class="wf-name">{{ w.name }}</span>
+          <span class="badge" [class]="runStateClass(w.latest)">{{ runStateLabel(w.latest) }}</span>
+          @if (w.latest.branch) { <code class="branch">{{ w.latest.branch }}</code> }
+          <span class="tally">
+            {{ w.passed }} passed · {{ w.failed }} failed
+            @if (w.running > 0) { · {{ w.running }} running }
+            in the window
+          </span>
+          @if (w.latest.url) {
+            <a [href]="w.latest.url" target="_blank" rel="noopener noreferrer">latest run</a>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+@if (notes(); as rel) {
+  <section class="notes">
+    <h2 class="section">
+      Release notes
+      <span class="count">
+        {{ rel.total }} merged{{ selected() ? ' in ' + selected() : '' }}
+      </span>
+    </h2>
+    <!-- A list headed "release notes" implies a cut this repository cannot make. -->
+    <p class="sub">{{ rel.boundary }}</p>
+
+    @if (!rel.gitHubAvailable) {
+      <p class="banner warn" role="status">
+        Could not reach GitHub, so there are no notes to build — missing, not empty.
+      </p>
+    } @else if (rel.total === 0) {
+      <p class="empty">Nothing merged{{ selected() ? ' for ' + selected() : '' }} yet.</p>
+    }
+
+    @for (group of noteGroups(); track group.label) {
+      @if (group.entries.length > 0) {
+        <h3 class="group">{{ group.label }} <span class="count">{{ group.entries.length }}</span></h3>
+        <ul class="entries">
+          @for (e of group.entries; track e.number) {
+            <li>
+              <a [href]="e.url" target="_blank" rel="noopener noreferrer">#{{ e.number }}</a>
+              <span class="subject">{{ e.subject }}</span>
+              @if (e.scope) { <code class="scope">{{ e.scope }}</code> }
+              @if (e.specNumber !== null) { <span class="badge unknown">spec {{ e.specNumber }}</span> }
+              @for (p of e.products; track p) { <span class="badge unknown">{{ p }}</span> }
+              <span class="badge" [class]="runClass(e.runResult)">{{ runLabel(e.runResult) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}
+
 <footer class="foot">
   Nothing here is stored. Every state is derived from an issue, a spec header, a pull request or a
   workflow run, so this page cannot disagree with the repository.

@@ -79,6 +79,17 @@ Versions pinned in csproj/package.json.
 - **"Could not reach GitHub" is never rendered as "nothing there."** `GitHubSnapshot.Error` and the
   `gitHubAvailable` flag exist for exactly this, and both the backend and the component are tested
   on it. An empty list that means "could not ask" is a lie the owner would act on.
+- **A run still going has no result, and `gh` reports `""` for it, not null.** `GhRun.Result`
+  normalises that. Treating `""` as a conclusion renders a running job as an unknown outcome, which
+  reads like a problem. `RunsTests` pins it.
+- **An unrecognised pull-request title is never guessed into a group.** It goes in the
+  `Unlabelled` group and is rendered there, the same rule as an orphan spec: a title that follows
+  no convention is otherwise invisible. Do not map unknown types to `Chore` to tidy the output.
+- **The release notes scope on paths, not on the `(scope)` in the title.** A scope is a label
+  somebody typed; the paths are what changed.
+- **Say what the run window cannot see.** `PipelineView.Window` is rendered verbatim, and the eval
+  gate's badge names its branch — the newest eval run is usually a feature branch, and an
+  unlabelled "eval gate: success" reads as "green on main". Found by running it, not by testing it.
 - **A missing workflow run is `null`, never a failure.** `gh run list` is capped, so an older merge
   legitimately has no run. Reporting that as red would make the dashboard untrustworthy on exactly
   the history it is meant to explain.

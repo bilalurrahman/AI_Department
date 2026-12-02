@@ -31,7 +31,20 @@ public sealed record GhPull(
 
 public sealed record GhRun(
     string? WorkflowName, string? Conclusion, string? Status, string? HeadSha,
-    string? Event, string? Url, DateTimeOffset? CreatedAt);
+    string? Event, string? Url, DateTimeOffset? CreatedAt,
+    // Optional: every other field was here first, and defaulting these keeps the existing call
+    // sites (and tests that care only about a conclusion) from having to name them.
+    string? HeadBranch = null, string? DisplayTitle = null)
+{
+    /// <summary>
+    /// The conclusion, or null while the run has not reached one. `gh` returns an empty string
+    /// rather than null for a run still going, and treating "" as a conclusion would render a
+    /// running job as an unknown result.
+    /// </summary>
+    public string? Result => string.IsNullOrEmpty(Conclusion) ? null : Conclusion;
+
+    public bool Running => Result is null && Status is "in_progress" or "queued" or "requested";
+}
 
 /// <summary>Everything the dashboard reads from GitHub, plus why it is missing when it is.</summary>
 /// <param name="Error">
@@ -90,7 +103,8 @@ public sealed class GitHubReader(IGh gh, IMemoryCache cache)
 
         var runs = GhJson.List<GhRun>(await gh.RunAsync(
             ["run", "list", "--limit", "40",
-             "--json", "workflowName,conclusion,status,headSha,event,url,createdAt"], ct));
+             "--json", "workflowName,conclusion,status,headSha,event,url,createdAt,"
+             + "headBranch,displayTitle"], ct));
 
         var error = issues.Error ?? pulls.Error ?? runs.Error;
         return error is null

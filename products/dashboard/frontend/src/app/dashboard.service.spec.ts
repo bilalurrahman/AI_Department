@@ -55,6 +55,16 @@ describe('DashboardService', () => {
     remove.flush(null);
   });
 
+  it('encodes the product name on the release notes too', () => {
+    service.releaseNotes('a product & more').subscribe();
+    const request = http.expectOne('/api/release-notes?product=a%20product%20%26%20more');
+    expect(request.request.url).toBe('/api/release-notes?product=a%20product%20%26%20more');
+    request.flush({
+      features: [], fixes: [], chores: [], unlabelled: [],
+      total: 0, boundary: '', gitHubAvailable: true, gitHubError: null,
+    });
+  });
+
   // The order is the pipeline. The component derives "reached" from an index into it, so a
   // reordering here would silently change every item's rendered state.
   it('keeps the stage order the component indexes into', () => {
