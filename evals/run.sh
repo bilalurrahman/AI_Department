@@ -243,6 +243,22 @@ while IFS= read -r pkg; do
   grep -qiE '"[^"]*eslint[^"]*"[[:space:]]*:' "$pkg" || cmd_bad="$cmd_bad $rel(lint script, no linter)"
 done < <(cd "$repo_root" && git ls-files '*/package.json' | grep -v node_modules | sed "s|^|$repo_root/|")
 wf_bad="$(cd "$repo_root" && git grep -l 'run: npm run lint' -- '*.yml' 2>/dev/null | tr '\n' ' ')"
+
+# `ng serve` resolves the project named in the serve target, not the one in the workspace. Renaming
+# a project copied from the template without renaming its buildTargets leaves `npm start` able only
+# to fail, which is the same defect as the lint script above and invisible to build and test.
+while IFS= read -r ng; do
+  [ -z "$ng" ] && continue
+  rel="${ng#"$repo_root/"}"
+  while IFS= read -r target; do
+    [ -z "$target" ] && continue
+    grep -qE "\"$target\"[[:space:]]*:[[:space:]]*\{" "$ng" ||
+      cmd_bad="$cmd_bad $rel(serve target $target is not a project here)"
+  done < <(grep -oE '"buildTarget"[[:space:]]*:[[:space:]]*"[^":]+' "$ng" |
+    sed 's/.*"//' | sort -u)
+done < <(cd "$repo_root" && git ls-files '*angular.json' | grep -v node_modules |
+  sed "s|^|$repo_root/|")
+
 [ -z "${wf_bad// /}" ] || cmd_bad="$cmd_bad ${wf_bad}(CI runs a lint that does not exist)"
 if [ -z "$cmd_bad" ]; then
   record "GT-014-documented-commands" pass "no lint script or CI step without a linter installed"

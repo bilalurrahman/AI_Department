@@ -23,6 +23,16 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
         var items = new List<JourneyItem>();
         var claimed = new HashSet<string>();
 
+        // Which product each promoted draft was filed against. This is provenance recorded at the
+        // time the owner chose it, not a status: it says where the request came from, never how far
+        // it has got. Without it a promoted item has no product at all unless the repository has
+        // `product:*` labels, and this one does not — so every promote dropped the item out of the
+        // tab it was filed against. Found by promoting a real draft (#114), not by a test.
+        var draftProducts = drafts.All()
+            .Where(d => d.IssueNumber is not null)
+            .GroupBy(d => d.IssueNumber!.Value)
+            .ToDictionary(g => g.Key, g => g.First().Product);
+
         // Drafts first: they are the newest thing the owner wrote and the only items they can act
         // on from here. A promoted draft is skipped — GitHub owns it from then on, so it arrives
         // below as an issue instead and cannot appear twice with two titles.
@@ -48,7 +58,9 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
             var spec = specs.FirstOrDefault(s => s.TicketNumber == issue.Number);
             if (spec is not null) claimed.Add(spec.Path);
             items.Add(Build($"issue-{issue.Number}", "issue", issue.Number, issue.Title,
-                spec, ResolveProduct(spec, productNames, snapshot, issue.Number), snapshot));
+                spec,
+                ResolveProduct(spec, productNames, snapshot, issue.Number, issue, draftProducts),
+                snapshot));
         }
 
         // Specs with no issue behind them. Without this, the four specs the owner asked for
@@ -56,7 +68,9 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
         foreach (var spec in specs.Where(s => !claimed.Contains(s.Path)).OrderByDescending(s => s.Number))
         {
             items.Add(Build($"spec-{spec.Number}", "spec", spec.TicketNumber, spec.Title,
-                spec, ResolveProduct(spec, productNames, snapshot, spec.TicketNumber), snapshot));
+                spec,
+                ResolveProduct(spec, productNames, snapshot, spec.TicketNumber, null, draftProducts),
+                snapshot));
         }
 
         var filtered = query.Product is { Length: > 0 } p
@@ -81,12 +95,18 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
     }
 
     /// <summary>
-    /// Which product an item belongs to. The spec header is authoritative; failing that, the paths
-    /// a referencing pull request touched. "unassigned" when neither says, which is honest — an
-    /// issue filed before any spec genuinely has no product yet.
+    /// Which product an item belongs to, strongest evidence first: the spec header, a
+    /// <c>product:</c> label on the issue, the paths a referencing pull request touched, then the
+    /// product a promoted draft was filed against. "unassigned" when nothing says, which is honest
+    /// — an issue filed before any spec genuinely has no product yet.
     /// </summary>
     private static string ResolveProduct(
-        Spec? spec, IReadOnlyList<string> productNames, GitHubSnapshot snapshot, int? issueNumber)
+        Spec? spec,
+        IReadOnlyList<string> productNames,
+        GitHubSnapshot snapshot,
+        int? issueNumber,
+        GhIssue? issue,
+        IReadOnlyDictionary<int, string> draftProducts)
     {
         // The directory name is the canonical product key, not the spec's spelling of it. The
         // specs say "Songs" where the directory is "songs", and returning the header's casing here
@@ -98,6 +118,23 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
             return match;
         }
 
+        // A `product:<name>` label is a deliberate statement on GitHub, so it beats inference from
+        // paths. The repository has no such labels today and promote never creates one, but if the
+        // owner adds them this is what makes them count.
+        if (issue is not null)
+        {
+            foreach (var label in issue.LabelNames)
+            {
+                if (!label.StartsWith("product:", StringComparison.OrdinalIgnoreCase)) continue;
+                var named = label["product:".Length..].Trim();
+                if (productNames.FirstOrDefault(n =>
+                        string.Equals(n, named, StringComparison.OrdinalIgnoreCase)) is { } labelled)
+                {
+                    return labelled;
+                }
+            }
+        }
+
         var touched = Stages.PullsFor(issueNumber, spec, snapshot.Pulls)
             .SelectMany(p => p.Paths)
             .Select(path => path.Split('/'))
@@ -107,6 +144,18 @@ public sealed class ListJourneyHandler(RepoFiles files, GitHubReader github, Dra
             .OrderByDescending(g => g.Count())
             .FirstOrDefault()?.Key;
 
-        return touched ?? spec?.Product ?? "unassigned";
+        if (touched is not null) return touched;
+
+        // Last: what the owner chose when they filed it. Only reachable for an issue this machine
+        // promoted, and only when nothing on GitHub says otherwise.
+        if (issueNumber is { } n
+            && draftProducts.TryGetValue(n, out var filedAgainst)
+            && productNames.FirstOrDefault(name =>
+                string.Equals(name, filedAgainst, StringComparison.OrdinalIgnoreCase)) is { } fromDraft)
+        {
+            return fromDraft;
+        }
+
+        return spec?.Product ?? "unassigned";
     }
 }

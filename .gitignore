@@ -29,3 +29,5 @@ Thumbs.db
 
 # Local agent-trace index (scripts/traces/traces.py). Contains everything typed into a session.
 *.db
+msg*.tmp
+pr*.tmp.md

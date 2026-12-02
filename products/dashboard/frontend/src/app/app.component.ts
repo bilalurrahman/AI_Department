@@ -4,15 +4,25 @@ import { FormsModule } from '@angular/forms';
 import {
   DashboardService,
   DepartmentState,
+  EvalRun,
+  EvalTask,
   JourneyItem,
   JourneyView,
   PipelineView,
+  ProductPanel,
   ProductsView,
   ReleaseEntry,
   ReleaseNotesView,
   STAGE_ORDER,
   StageName,
 } from './dashboard.service';
+
+/**
+ * The main area shows one view at a time. Every view's data is already loaded, so switching is
+ * free and nothing re-fetches — the sections used to be stacked on one page, which is accurate
+ * but unreadable once there is more than a handful of each.
+ */
+export type ViewName = 'work' | 'pipeline' | 'releases' | 'department';
 
 @Component({
   selector: 'app-root',
@@ -26,11 +36,22 @@ export class AppComponent {
 
   readonly stageOrder = STAGE_ORDER;
 
+  readonly view = signal<ViewName>('work');
+  readonly views: { id: ViewName; label: string }[] = [
+    { id: 'work', label: 'Work' },
+    { id: 'pipeline', label: 'Pipeline' },
+    { id: 'releases', label: 'Releases' },
+    { id: 'department', label: 'Department' },
+  ];
+
   readonly products = signal<ProductsView | null>(null);
   readonly journey = signal<JourneyView | null>(null);
   readonly department = signal<DepartmentState | null>(null);
   readonly pipeline = signal<PipelineView | null>(null);
   readonly notes = signal<ReleaseNotesView | null>(null);
+  readonly panel = signal<ProductPanel | null>(null);
+  readonly evals = signal<EvalRun | null>(null);
+  readonly evalsRunning = signal(false);
 
   /** Null means every product. */
   readonly selected = signal<string | null>(null);
@@ -103,6 +124,22 @@ export class AppComponent {
 
   readonly unfinishedCount = computed(
     () => this.visibleItems().filter((i) => i.furthest !== 'Shipped').length,
+  );
+
+  /**
+   * Unfinished items per product, for the rail. A count of nothing is left blank rather than
+   * shown as `0`: a column of zeroes reads as a broken fetch, and the empty state says it better.
+   */
+  readonly openByProduct = computed<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    for (const i of this.journey()?.items ?? []) {
+      if (i.furthest !== 'Shipped') counts[i.product] = (counts[i.product] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  readonly totalUnfinished = computed(
+    () => (this.journey()?.items ?? []).filter((i) => i.furthest !== 'Shipped').length,
   );
 
   openForm(): void {
@@ -193,12 +230,60 @@ export class AppComponent {
   select(product: string | null): void {
     this.selected.set(product);
     this.expanded.set(null);
+    this.panel.set(null);
+    // Asked for only when a product is selected: it reads that product's CLAUDE.md and needs the
+    // GitHub snapshot, neither of which the product list itself touches.
+    if (product) {
+      this.api.productPanel(product).subscribe({
+        next: (v) => this.panel.set(v),
+        error: (e) => this.loadError.set(this.describe(e)),
+      });
+    }
     // The notes are grouped server-side for one product, so they have to be asked for again.
     this.api.releaseNotes(product ?? undefined).subscribe({
       next: (v) => this.notes.set(v),
       error: (e) => this.loadError.set(this.describe(e)),
     });
   }
+
+  /**
+   * Runs the suite. Never on load: measured at 2m40s on Windows, and the button says so before
+   * the click rather than leaving a spinner to explain it.
+   */
+  runEvals(): void {
+    if (this.evalsRunning()) return;
+    this.evalsRunning.set(true);
+    this.api.runEvals().subscribe({
+      next: (v) => {
+        this.evalsRunning.set(false);
+        this.evals.set(v);
+      },
+      error: (e) => {
+        this.evalsRunning.set(false);
+        // A 503 carries the suite's own reason for not running, which is the useful part.
+        const body = (e as { error?: EvalRun }).error;
+        this.evals.set(
+          body && typeof body.ran === 'boolean'
+            ? body
+            : {
+                ran: false,
+                total: 0,
+                passed: 0,
+                failed: 0,
+                passRatePct: 0,
+                tasks: [],
+                error: this.describe(e),
+                at: new Date().toISOString(),
+              },
+        );
+      },
+    });
+  }
+
+  /** The failing tasks only. A list of 32 passes is noise; the one that failed is the news. */
+  readonly evalFailures = computed<EvalTask[]>(
+    () => this.evals()?.tasks.filter((t) => t.status !== 'pass') ?? [],
+  );
 
   /** The four groups in a fixed order, empty ones dropped by the template. */
   readonly noteGroups = computed<{ label: string; entries: ReleaseEntry[] }[]>(() => {
@@ -250,6 +335,26 @@ export class AppComponent {
     return item.stages
       .filter((s) => s.caveat && this.isReached(item, s.stage))
       .map((s) => s.caveat as string);
+  }
+
+  /**
+   * One conclusion for the row's pull requests, so the table can say whether the work behind an
+   * item is green without expanding it. `null` from `gh` means "no run in the recent window", not
+   * a failure — so a row holding one of those is never reported as green, and never as red either.
+   */
+  /** Hover text for the count: a bare `6` does not say how much of it is already in. */
+  pullSummary(item: JourneyItem): string {
+    const merged = item.pulls.filter((p) => p.merged).length;
+    const n = item.pulls.length;
+    return `${n} pull request${n === 1 ? '' : 's'}, ${merged} merged`;
+  }
+
+  checks(item: JourneyItem): string | null {
+    const got = item.pulls.map((p) => p.runConclusion);
+    if (got.length === 0) return null;
+    if (got.includes('failure') || got.includes('mixed')) return 'failure';
+    if (got.includes('pending')) return 'pending';
+    return got.every((c) => c === 'success') ? 'success' : null;
   }
 
   runClass(conclusion: string | null): string {

@@ -58,6 +58,16 @@ Versions pinned in csproj/package.json.
   the text). It is never a competing copy, which is how two sources of truth are avoided rather
   than synchronised. Do not add a status, state or stage column to it, and do not cache issue
   titles, labels or bodies in it.
+- **A promoted draft's `product` is provenance, and the journey view may read it.** It says where
+  a request came from — the product the owner picked when filing it — never how far it has got, so
+  it is not the status this product refuses to store. It is the **last** evidence `ResolveProduct`
+  considers, after the spec header, a `product:` label on the issue, and the paths a referencing
+  pull request touched. It exists because this repository has no `product:*` labels, so promote
+  skips them and the issue carries no product at all: without this, every promoted item fell out
+  of the tab it was filed against. Found by promoting a real draft (#114), not by a test; pinned by
+  `A_promoted_draft_keeps_the_product_it_was_filed_against`. Do not remove it as a "stored state"
+  violation, and do not extend it — a stage, status or title read from the drafts table **would**
+  be one.
 - **Promotion is one-way, and the issue is created before the number is recorded.** The reverse
   would risk marking a draft promoted when no issue exists — a lie this dashboard could never
   detect. A second promote is refused by `UPDATE … WHERE issue_number IS NULL` in the store, not by
@@ -66,6 +76,17 @@ Versions pinned in csproj/package.json.
 - **Never create a GitHub label.** Promote applies only labels that already exist and reports the
   rest in `SkippedLabels`, which the UI shows. Creating them would let a typo in a product name
   silently add a label to the repository.
+- **Switching views fetches nothing.** The four views are a switch over data the first load
+  already fetched, so a click costs nothing and cannot shell out to `gh` again. The two banners —
+  the load error and "could not reach GitHub" — sit outside the switch, because they are true of
+  every view and a warning only one view shows is a warning the owner misses.
+  `shows_one_view_at_a_time_without_re_fetching_anything` pins both halves.
+- **The work table's checks dot is drawn only when a run was found.** `RunConclusionFor` reads the
+  run of a *merged* pull request's squash commit, so an open one has no conclusion by construction,
+  and the capped run window leaves older merges without one too. Rendering those as a grey dot puts
+  a verdict on every row where no question was asked — the same defect as an empty list that means
+  "could not ask". `never_calls_the_checks_green_when_a_run_is_missing_or_when_one_failed` pins it,
+  along with the aggregation: a failure anywhere wins, and one unknown run blocks `success`.
 - **Never store a status.** Spec 008's first requirement: every state is *derived* from an issue, a
   spec header, a pull request or a workflow run. A status column of our own would be the
   ticked-box-that-is-false defect with a UI on top, which is the thing this exists to prevent. The
@@ -79,6 +100,20 @@ Versions pinned in csproj/package.json.
 - **"Could not reach GitHub" is never rendered as "nothing there."** `GitHubSnapshot.Error` and the
   `gitHubAvailable` flag exist for exactly this, and both the backend and the component are tested
   on it. An empty list that means "could not ask" is a lie the owner would act on.
+- **The eval suite is never run on a page load.** Measured at **2m40s** on Windows. `POST
+  /api/evals/run` only, the UI states the cost before the click, and a run that does not finish in
+  ten minutes is killed (`entireProcessTree`) rather than holding the request open. Do not add it
+  to `GET /api/pipeline`.
+- **A suite that could not run is not a suite that passed.** `EvalRun.Ran` is false with the
+  reason, and the endpoint answers 503; a suite that ran and failed is a 200 with its failures in
+  it. Those are different answers and the UI renders them differently. `EvalGateTests` pins both.
+- **`evals/run.sh` and `gh` are the only two processes this starts.** Both through `ArgumentList`,
+  both with no input from the request, and `bash` may simply be absent — which is data for the
+  owner, not a 500.
+- **A product's hard rules are read from its `CLAUDE.md`, never restated here.** Otherwise the
+  panel drifts from the rules an agent actually loads. "No `CLAUDE.md`", "no `Hard rules` section"
+  and "the section is empty" are three different answers and all three are rendered; an empty list
+  for any of them would read as "this product has no rules".
 - **A run still going has no result, and `gh` reports `""` for it, not null.** `GhRun.Result`
   normalises that. Treating `""` as a conclusion renders a running job as an unknown outcome, which
   reads like a problem. `RunsTests` pins it.

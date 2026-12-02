@@ -1,8 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { AppComponent } from './app.component';
+import { AppComponent, ViewName } from './app.component';
 import {
   DepartmentState,
+  EvalRun,
+  ProductPanel,
   JourneyItem,
   JourneyView,
   PipelineView,
@@ -55,10 +57,34 @@ function item(over: Partial<JourneyItem> = {}): JourneyItem {
 }
 
 const emptyProducts: ProductsView = { products: [], orphans: [] };
+
+function product(name: string) {
+  return {
+    name,
+    path: `products/${name}`,
+    hasBackend: true,
+    hasFrontend: true,
+    hasComposeStack: false,
+    hasDatabase: false,
+    hasRestoreTest: false,
+    isDepartmentTool: false,
+    specs: [],
+  };
+}
 const emptyPipeline: PipelineView = {
   workflows: [],
   evalGate: null,
   window: "GitHub's most recent 40 runs",
+  gitHubAvailable: true,
+  gitHubError: null,
+};
+const emptyPanel: ProductPanel = {
+  name: 'waitlist',
+  rules: [],
+  rulesState: 'waitlist has no CLAUDE.md',
+  rulesPath: null,
+  openPulls: [],
+  mergedCount: 0,
   gitHubAvailable: true,
   gitHubError: null,
 };
@@ -114,6 +140,16 @@ describe('AppComponent', () => {
     http.expectOne('/api/pipeline').flush(emptyPipeline);
     http.expectOne('/api/release-notes').flush(emptyNotes);
     http.expectOne('/api/journey').flush(journey);
+  }
+
+  /**
+   * Opens a view in the main area. The sections are no longer stacked on one page, so a test
+   * about the pipeline or the release notes opens that view first — the same click the owner
+   * makes. Nothing is re-fetched: every view's data is already loaded.
+   */
+  function show(fixture: ComponentFixture<AppComponent>, view: ViewName) {
+    fixture.componentInstance.view.set(view);
+    fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
@@ -189,6 +225,10 @@ describe('AppComponent', () => {
     const scoped = http.expectOne('/api/release-notes?product=waitlist');
     expect(scoped.request.urlWithParams).toBe('/api/release-notes?product=waitlist');
     scoped.flush(emptyNotes);
+
+    // The panel reads that product's CLAUDE.md and needs the GitHub snapshot, so it is asked for
+    // only on selection rather than for every product on load.
+    http.expectOne('/api/products/waitlist').flush(emptyPanel);
 
     expect(c.visibleItems().map((i) => i.id)).toEqual(['b']);
     expect(c.expanded()).toBeNull();
@@ -367,6 +407,7 @@ describe('AppComponent', () => {
       },
     );
 
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     // The branch is part of the claim: "success" alone would read as "green on main".
     expect(text).toContain('eval gate: success');
@@ -378,6 +419,7 @@ describe('AppComponent', () => {
   it('says the eval gate has no recent run rather than leaving it blank', () => {
     const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
 
+    show(fixture, 'pipeline');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('eval gate: no recent run');
     expect(fixture.componentInstance.pipeline()!.evalGate).toBeNull();
@@ -409,6 +451,7 @@ describe('AppComponent', () => {
     expect(groups.length).toBe(1);
     expect(groups[0].label).toContain('not guessed');
 
+    show(fixture, 'releases');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Bump the all group with 5 updates');
     // Null is "no run in the window", not a failure. Same rule as the journey view.
@@ -418,8 +461,181 @@ describe('AppComponent', () => {
   it('says why these notes are not a release', () => {
     const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
 
+    show(fixture, 'releases');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('no git tag');
+  });
+
+  // ---- slice 4: the product panel and the eval gate ---------------------------------------
+
+  // "No CLAUDE.md", "no hard-rules section" and "a section with nothing in it" are three
+  // different facts, and none of them is "this product has no rules".
+  it('says why there are no hard rules instead of showing none', () => {
+    const fixture = create(
+      { items: [], gitHubAvailable: true, gitHubError: null },
+      { products: [{ ...product('waitlist') }], orphans: [] },
+    );
+
+    fixture.componentInstance.select('waitlist');
+    http.expectOne('/api/release-notes?product=waitlist').flush(emptyNotes);
+    http.expectOne('/api/products/waitlist').flush({
+      ...emptyPanel,
+      rulesState: `this product's CLAUDE.md has no "Hard rules" section`,
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('no "Hard rules" section');
+  });
+
+  it('shows the rules read from the file and where they came from', () => {
+    const fixture = create(
+      { items: [], gitHubAvailable: true, gitHubError: null },
+      { products: [{ ...product('songs') }], orphans: [] },
+    );
+
+    fixture.componentInstance.select('songs');
+    http.expectOne('/api/release-notes?product=songs').flush(emptyNotes);
+    http.expectOne('/api/products/songs').flush({
+      ...emptyPanel,
+      name: 'songs',
+      rules: [{ headline: 'Never let a test call the live iTunes API.', detail: 'An outage would break CI.' }],
+      rulesState: '1 rules from CLAUDE.md',
+      rulesPath: 'products/songs/CLAUDE.md',
+      openPulls: [{ number: 41, title: 'open work', url: 'u41', createdAt: null }],
+      mergedCount: 7,
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('live iTunes API');
+    expect(text).toContain('products/songs/CLAUDE.md');
+    expect(text).toContain('1 open');
+    expect(text).toContain('7 merged');
+  });
+
+  // The suite takes seconds. Running it on load would make every refresh a denial of service
+  // against the owner's own machine.
+  it('does not run the eval suite until it is asked to, and says what it costs', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+
+    expect(fixture.componentInstance.evals()).toBeNull();
+    // http.verify() in afterEach asserts no /api/evals/run was issued.
+
+    // Measured at 2m40s. A button that said nothing would leave a spinner to explain it.
+    show(fixture, 'pipeline');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('~3 min');
+  });
+
+  it('shows the failing tasks and not the passing ones', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.runEvals();
+    const request = http.expectOne('/api/evals/run');
+    expect(request.request.method).toBe('POST');
+    request.flush({
+      ran: true,
+      total: 32,
+      passed: 31,
+      failed: 1,
+      passRatePct: 96,
+      tasks: [
+        { task: 'GT-024-spec-status', status: 'fail', detail: '009 has no Status:' },
+        { task: 'GT-027-restore-test-exists', status: 'pass', detail: 'ok' },
+      ],
+      error: null,
+      at: '2026-12-02T12:00:00Z',
+    } satisfies EvalRun);
+    fixture.detectChanges();
+
+    expect(c.evalFailures().map((t) => t.task)).toEqual(['GT-024-spec-status']);
+    show(fixture, 'pipeline');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('31 of 32 passed (96%)');
+    expect(text).toContain('009 has no Status:');
+    expect(text).not.toContain('GT-027-restore-test-exists');
+    expect(c.evalsRunning()).toBeFalse();
+  });
+
+  // "Could not run" is not "ran and found nothing wrong".
+  it('reports a suite that could not run rather than a pass', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+
+    c.runEvals();
+    http.expectOne('/api/evals/run').flush(
+      {
+        ran: false, total: 0, passed: 0, failed: 0, passRatePct: 0, tasks: [],
+        error: 'bash was not found', at: '2026-12-02T12:00:00Z',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+
+    expect(c.evals()!.ran).toBeFalse();
+    show(fixture, 'pipeline');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('could not be run');
+    expect(text).toContain('bash was not found');
+    expect(c.evalsRunning()).toBeFalse();
+  });
+
+  // The views are a switch over data that is already loaded, not five separate pages. Worth
+  // pinning both halves: that the other view's content really is out of the document (otherwise
+  // the split is decorative), and that opening one issues no request (otherwise every click
+  // would re-shell out to `gh`).
+  it('shows one view at a time without re-fetching anything', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const read = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(read()).not.toContain('eval gate');
+
+    show(fixture, 'pipeline');
+    expect(read()).toContain('eval gate');
+    expect(read()).not.toContain('Add a task or bug');
+    // http.verify() in afterEach fails if switching asked the server for anything.
+  });
+
+  // A product with nothing open shows no number at all. A column of zeroes reads as a broken
+  // fetch, and shipped work is not what the count is for.
+  it('counts only unfinished items against each product', () => {
+    const fixture = create({
+      items: [
+        item({ id: 'a', product: 'songs', furthest: 'Build' }),
+        item({ id: 'b', product: 'songs', furthest: 'Shipped' }),
+        item({ id: 'c', product: 'waitlist', furthest: 'Shipped' }),
+      ],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+
+    expect(fixture.componentInstance.openByProduct()).toEqual({ songs: 1 });
+    expect(fixture.componentInstance.totalUnfinished()).toBe(1);
+  });
+
+  // The PRs column claims one state for several runs. A capped run list means `null` is "no run
+  // in the window", so the one thing that must never happen is a row with an unknown run
+  // reported as green — and the one below it, a failure hidden by a success.
+  it('never calls the checks green when a run is missing, or when one failed', () => {
+    const fixture = create({
+      items: [item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: null }] })],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+    const c = fixture.componentInstance;
+
+    expect(c.checks(item({ pulls: [] }))).toBeNull();
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }] }))).toBe('success');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: null }] }))).toBeNull();
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'failure' }] }))).toBe('failure');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'pending' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'mixed' }] }))).toBe('failure');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'pending' }] }))).toBe('pending');
+
+    // With nothing found the row draws no dot at all. A grey one on every row reads as a verdict,
+    // and an open pull request never has a conclusion here by construction.
+    expect(fixture.nativeElement.querySelector('.prs .run')).toBeNull();
   });
 
   it('tells the owner how to start the API when it is not running', () => {

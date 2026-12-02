@@ -1,342 +1,583 @@
-<header class="top">
-  <div>
-    <h1>AI Department</h1>
-    <p class="sub">Every product and every piece of work, in the state the evidence says it is in.</p>
+<aside class="rail">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">AI</span>
+    <span class="brand-text">
+      <strong>AI Department</strong>
+      <span>local dashboard</span>
+    </span>
   </div>
-  <button type="button" class="refresh" (click)="load()" [disabled]="loading()">
-    {{ loading() ? 'Loading…' : 'Refresh' }}
-  </button>
-</header>
 
-@if (loadError()) {
-  <p class="banner bad" role="alert">{{ loadError() }}</p>
-}
-
-<!-- Empty GitHub data and unreachable GitHub look identical unless this is said out loud. -->
-@if (journey() && !journey()!.gitHubAvailable) {
-  <p class="banner warn" role="status">
-    <strong>Could not reach GitHub.</strong>
-    Specs, products and the checklist below are read from disk and are current. Issues, pull
-    requests and run results are missing — not empty.
-    @if (journey()!.gitHubError) {
-      <span class="detail">{{ journey()!.gitHubError }}</span>
-    }
-  </p>
-}
-
-@if (department(); as dept) {
-  <section class="counters" aria-label="Department state">
-    <div class="counter"><span class="n">{{ dept.counts.done }}</span><span class="l">done</span></div>
-    <div class="counter"><span class="n">{{ dept.counts.partial }}</span><span class="l">partial</span></div>
-    <div class="counter"><span class="n">{{ dept.counts.todo }}</span><span class="l">todo</span></div>
-    <div class="counter"><span class="n">{{ dept.goldenTasks }}</span><span class="l">golden tasks</span></div>
-    @if (dept.counts.undated > 0) {
-      <div class="counter bad">
-        <span class="n">{{ dept.counts.undated }}</span><span class="l">ticked, undated</span>
-      </div>
-    }
-  </section>
-  @if (dept.error) {
-    <p class="banner bad">{{ dept.error }}</p>
-  }
-}
-
-<nav class="tabs" aria-label="Products">
-  <button type="button" [class.on]="selected() === null" (click)="select(null)">
-    Everything
-  </button>
-  @for (p of products()?.products ?? []; track p.name) {
-    <button type="button" [class.on]="selected() === p.name" (click)="select(p.name)">
-      {{ p.name }}
-      @if (p.isDepartmentTool) { <span class="tool" title="A department tool, not a product">tool</span> }
+  <nav class="rail-nav" aria-label="Products">
+    <p class="rail-label">Products</p>
+    <button type="button" [class.on]="selected() === null" (click)="select(null)">
+      <span class="rail-name">Everything</span>
+      @if (totalUnfinished() > 0) { <span class="pill">{{ totalUnfinished() }}</span> }
     </button>
-  }
-</nav>
-
-@if (selected(); as name) {
-  @for (p of products()?.products ?? []; track p.name) {
-    @if (p.name === name) {
-      <section class="product">
-        <code>{{ p.path }}</code>
-        <ul class="facts">
-          @if (p.hasBackend) { <li>backend</li> }
-          @if (p.hasFrontend) { <li>frontend</li> }
-          @if (p.hasComposeStack) { <li>compose stack</li> } @else { <li class="off">no compose stack</li> }
-          @if (p.hasDatabase) {
-            <li>database</li>
-            @if (p.hasRestoreTest) { <li>restore test</li> } @else { <li class="bad">no restore test</li> }
-          }
-          @if (p.isDepartmentTool) {
-            <li class="tool">department tool — under products/ to inherit CI (spec 008)</li>
-          }
-        </ul>
-      </section>
-    }
-  }
-}
-
-<h2 class="section">
-  Work
-  <span class="count">{{ visibleItems().length }} items · {{ unfinishedCount() }} unfinished</span>
-  @if (!formOpen()) {
-    <button type="button" class="add" (click)="openForm()">Add a task or bug</button>
-  }
-</h2>
-
-@if (formOpen()) {
-  <form class="new-item" (ngSubmit)="submitDraft()">
-    <p class="sub">
-      Saved on this machine only. Nothing in the process can pick it up until you promote it,
-      which creates the GitHub issue.
-    </p>
-    <label>
-      <span>Title</span>
-      <input name="title" type="text" required maxlength="200"
-             [ngModel]="formTitle()" (ngModelChange)="formTitle.set($event)"
-             placeholder="search breaks on an apostrophe" />
-    </label>
-    <div class="row-fields">
-      <label>
-        <span>Product</span>
-        <select name="product" [ngModel]="formProduct()" (ngModelChange)="formProduct.set($event)">
-          @for (p of products()?.products ?? []; track p.name) {
-            <option [value]="p.name">{{ p.name }}</option>
-          }
-        </select>
-      </label>
-      <label>
-        <span>Type</span>
-        <select name="kind" [ngModel]="formKind()" (ngModelChange)="formKind.set($event)">
-          <option value="feature">feature</option>
-          <option value="bug">bug</option>
-          <option value="chore">chore</option>
-        </select>
-      </label>
-    </div>
-    <label>
-      <span>What happens, and what should happen</span>
-      <textarea name="body" rows="4" maxlength="20000"
-                [ngModel]="formBody()" (ngModelChange)="formBody.set($event)"></textarea>
-    </label>
-    @if (formError()) {
-      <p class="banner bad" role="alert">{{ formError() }}</p>
-    }
-    <div class="actions">
-      <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save draft' }}</button>
-      <button type="button" class="ghost" (click)="closeForm()">Cancel</button>
-    </div>
-  </form>
-}
-
-@if (promoteNote()) {
-  <p class="banner warn" role="status">{{ promoteNote() }}</p>
-}
-
-@if (!loading() && visibleItems().length === 0) {
-  <p class="empty">Nothing here yet.</p>
-}
-
-<ul class="items">
-  @for (item of visibleItems(); track item.id) {
-    <li class="item" [class.shipped]="item.furthest === 'Shipped'">
-      <button type="button" class="row" (click)="toggle(item.id)"
-              [attr.aria-expanded]="expanded() === item.id">
-        <span class="id">
-          @if (item.source === 'draft') { <span class="badge warn">DRAFT</span> }
-          @else if (item.issueNumber !== null) { #{{ item.issueNumber }} }
-          @else if (item.spec) { spec {{ item.spec.number }} }
-        </span>
-        <span class="title">{{ item.title }}</span>
-        <span class="product">{{ item.product }}</span>
-
-        <span class="pipeline" aria-hidden="true">
-          @for (stage of stageOrder; track stage) {
-            <span class="dot"
-                  [class.on]="isReached(item, stage)"
-                  [class.stranded]="isStranded(item, stage)"
-                  [title]="stage + ': ' + evidence(item, stage)"></span>
-          }
-        </span>
-        <span class="stage">{{ item.furthest }}</span>
+    @for (p of products()?.products ?? []; track p.name) {
+      <button type="button" [class.on]="selected() === p.name" (click)="select(p.name)">
+        <span class="rail-name">{{ p.name }}</span>
+        @if (p.isDepartmentTool) {
+          <span class="tool" title="A department tool, not a product">tool</span>
+        }
+        @if (openByProduct()[p.name]) { <span class="pill">{{ openByProduct()[p.name] }}</span> }
       </button>
+    }
+  </nav>
 
-      @if (expanded() === item.id) {
-        <div class="detail-panel">
-          <ol class="stages">
-            @for (s of item.stages; track s.stage) {
-              <li [class.on]="isReached(item, s.stage)" [class.stranded]="isStranded(item, s.stage)">
-                <span class="name">{{ s.stage }}</span>
-                <span class="ev">{{ s.evidence }}</span>
-                @if (isStranded(item, s.stage)) {
-                  <span class="note">reached out of order — an earlier stage has no evidence</span>
-                }
-              </li>
-            }
-          </ol>
+  @if (department(); as dept) {
+    <div class="rail-stats">
+      <p class="rail-label">Department</p>
+      <dl>
+        <div><dt>done</dt><dd>{{ dept.counts.done }}</dd></div>
+        <div><dt>partial</dt><dd>{{ dept.counts.partial }}</dd></div>
+        <div><dt>todo</dt><dd>{{ dept.counts.todo }}</dd></div>
+        <div><dt>golden tasks</dt><dd>{{ dept.goldenTasks }}</dd></div>
+        @if (dept.counts.undated > 0) {
+          <div class="bad"><dt>ticked, undated</dt><dd>{{ dept.counts.undated }}</dd></div>
+        }
+      </dl>
+    </div>
+  }
+</aside>
 
-          @if (item.spec; as spec) {
-            <p class="spec">
-              <code>{{ spec.path }}</code> — {{ spec.status }}
-              @if (!spec.hasTicketField) {
-                <span class="note">no Ticket: field — written before GT-031</span>
-              } @else if (spec.ticketNumber === null) {
-                <span class="note">no ticket: {{ spec.ticketNote }}</span>
-              }
-            </p>
+<main class="main">
+  <header class="bar">
+    <div class="bar-row">
+      <h1>
+        @switch (view()) {
+          @case ('work') { Work }
+          @case ('pipeline') { Pipeline }
+          @case ('releases') { Release notes }
+          @case ('department') { Department }
+        }
+        <!-- Only on the views the selection actually scopes. The pipeline is the repository's,
+             not a product's, and "Pipeline in songs" would be a claim the data does not make. -->
+        @if (selected(); as name) {
+          @if (view() === 'work' || view() === 'releases') {
+            <span class="scoped">in {{ name }}</span>
           }
+        }
+      </h1>
+      <button type="button" class="refresh" (click)="load()" [disabled]="loading()">
+        {{ loading() ? 'Loading…' : 'Refresh' }}
+      </button>
+    </div>
 
-          @if (item.pulls.length > 0) {
-            <ul class="pulls">
-              @for (pr of item.pulls; track pr.number) {
-                <li>
-                  <a [href]="pr.url" target="_blank" rel="noopener noreferrer">#{{ pr.number }}</a>
-                  <span class="pr-title">{{ pr.title }}</span>
-                  <span class="badge" [class]="pr.merged ? 'ok' : 'warn'">
-                    {{ pr.merged ? 'merged' : 'open' }}
-                  </span>
-                  @if (pr.merged) {
-                    <span class="badge" [class]="runClass(pr.runConclusion)">
-                      {{ runLabel(pr.runConclusion) }}
-                    </span>
+    <nav class="views" aria-label="Views">
+      @for (v of views; track v.id) {
+        <button type="button" [class.on]="view() === v.id" (click)="view.set(v.id)">
+          {{ v.label }}
+        </button>
+      }
+    </nav>
+  </header>
+
+  <div class="view">
+    @if (loadError()) {
+      <p class="banner bad" role="alert">{{ loadError() }}</p>
+    }
+
+    <!-- Empty GitHub data and unreachable GitHub look identical unless this is said out loud.
+         It sits outside the view switcher because it is true of every view. -->
+    @if (journey() && !journey()!.gitHubAvailable) {
+      <p class="banner warn" role="status">
+        <strong>Could not reach GitHub.</strong>
+        Specs, products and the checklist are read from disk and are current. Issues, pull
+        requests and run results are missing — not empty.
+        @if (journey()!.gitHubError) {
+          <span class="detail">{{ journey()!.gitHubError }}</span>
+        }
+      </p>
+    }
+
+    @switch (view()) {
+      @case ('work') {
+        @if (selected(); as name) {
+          @for (p of products()?.products ?? []; track p.name) {
+            @if (p.name === name) {
+              <section class="card product">
+                <div class="card-head">
+                  <h2>{{ p.name }}</h2>
+                  <code>{{ p.path }}</code>
+                </div>
+                <ul class="facts">
+                  @if (p.hasBackend) { <li>backend</li> }
+                  @if (p.hasFrontend) { <li>frontend</li> }
+                  @if (p.hasComposeStack) { <li>compose stack</li> }
+                  @else { <li class="off">no compose stack</li> }
+                  @if (p.hasDatabase) {
+                    <li>database</li>
+                    @if (p.hasRestoreTest) { <li>restore test</li> }
+                    @else { <li class="bad">no restore test</li> }
                   }
-                </li>
-              }
-            </ul>
-          }
+                  @if (p.isDepartmentTool) {
+                    <li class="tool">department tool — under products/ to inherit CI (spec 008)</li>
+                  }
+                </ul>
 
-          @if (item.draftId !== null) {
-            <div class="actions">
-              <button type="button" (click)="promote(item)" [disabled]="busyDraft() !== null">
-                {{ busyDraft() === item.draftId ? 'Creating the issue…' : 'Promote to a GitHub issue' }}
-              </button>
-              <button type="button" class="ghost" (click)="deleteDraft(item)"
-                      [disabled]="busyDraft() !== null">
-                Delete draft
-              </button>
-            </div>
-          }
+                @if (panel(); as pan) {
+                  <div class="split">
+                    <div>
+                      <h3 class="group">
+                        Pull requests
+                        <span class="count">
+                          {{ pan.openPulls.length }} open · {{ pan.mergedCount }} merged
+                        </span>
+                      </h3>
+                      @if (!pan.gitHubAvailable) {
+                        <p class="empty">Could not reach GitHub — missing, not empty.</p>
+                      } @else if (pan.openPulls.length === 0) {
+                        <p class="empty">Nothing open against this product.</p>
+                      }
+                      <ul class="entries">
+                        @for (pr of pan.openPulls; track pr.number) {
+                          <li>
+                            <a [href]="pr.url" target="_blank" rel="noopener noreferrer">
+                              #{{ pr.number }}
+                            </a>
+                            <span class="subject">{{ pr.title }}</span>
+                            <span class="badge warn">open</span>
+                          </li>
+                        }
+                      </ul>
+                    </div>
 
-          <!-- A stage that overstates its certainty is the defect this view exists to avoid. -->
-          @for (caveat of caveats(item); track caveat) {
-            <p class="caveat">{{ caveat }}</p>
+                    <div>
+                      <!-- Folded shut. Read from the file, never restated here, so this cannot
+                           drift from the rules an agent actually loads — but a product's full
+                           rule list is reference material, and open by default it buried the
+                           work list this view exists for. The summary still states which of the
+                           three "no rules" cases this is, rather than showing none. -->
+                      <details class="rules-box">
+                        <summary>
+                          <span class="group">Hard rules</span>
+                          <span class="count">{{ pan.rulesState }}</span>
+                          @if (pan.rulesPath) { <code class="scope">{{ pan.rulesPath }}</code> }
+                        </summary>
+                        <ul class="rules">
+                          @for (rule of pan.rules; track rule.headline) {
+                            <li>
+                              <strong>{{ rule.headline }}</strong>
+                              @if (rule.detail) { <span class="why">{{ rule.detail }}</span> }
+                            </li>
+                          }
+                        </ul>
+                      </details>
+                    </div>
+                  </div>
+                }
+              </section>
+            }
+          }
+        }
+
+        <div class="list-head">
+          <span class="count">
+            {{ visibleItems().length }} items · {{ unfinishedCount() }} unfinished
+          </span>
+          @if (!formOpen()) {
+            <button type="button" class="add" (click)="openForm()">Add a task or bug</button>
           }
         </div>
-      }
-    </li>
-  }
-</ul>
 
-@if ((products()?.orphans ?? []).length > 0) {
-  <section class="orphans">
-    <h2 class="section">Specs naming no known product</h2>
-    <p class="sub">Shown rather than dropped — a typo in a <code>Product:</code> header is otherwise invisible.</p>
-    <ul>
-      @for (s of products()!.orphans; track s.path) {
-        <li><code>{{ s.path }}</code> — <strong>{{ s.product }}</strong> ({{ s.status }})</li>
-      }
-    </ul>
-  </section>
-}
+        @if (formOpen()) {
+          <form class="new-item" (ngSubmit)="submitDraft()">
+            <p class="sub">
+              Saved on this machine only. Nothing in the process can pick it up until you promote
+              it, which creates the GitHub issue.
+            </p>
+            <label>
+              <span>Title</span>
+              <input name="title" type="text" required maxlength="200"
+                     [ngModel]="formTitle()" (ngModelChange)="formTitle.set($event)"
+                     placeholder="search breaks on an apostrophe" />
+            </label>
+            <div class="row-fields">
+              <label>
+                <span>Product</span>
+                <select name="product" [ngModel]="formProduct()"
+                        (ngModelChange)="formProduct.set($event)">
+                  @for (p of products()?.products ?? []; track p.name) {
+                    <option [value]="p.name">{{ p.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Type</span>
+                <select name="kind" [ngModel]="formKind()" (ngModelChange)="formKind.set($event)">
+                  <option value="feature">feature</option>
+                  <option value="bug">bug</option>
+                  <option value="chore">chore</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>What happens, and what should happen</span>
+              <textarea name="body" rows="4" maxlength="20000"
+                        [ngModel]="formBody()" (ngModelChange)="formBody.set($event)"></textarea>
+            </label>
+            @if (formError()) {
+              <p class="banner bad" role="alert">{{ formError() }}</p>
+            }
+            <div class="actions">
+              <button type="submit" [disabled]="saving()">
+                {{ saving() ? 'Saving…' : 'Save draft' }}
+              </button>
+              <button type="button" class="ghost" (click)="closeForm()">Cancel</button>
+            </div>
+          </form>
+        }
 
-@if (department()?.unfinished?.length) {
-  <section class="unfinished">
-    <h2 class="section">Department checklist — still open</h2>
-    <ul>
-      @for (c of department()!.unfinished; track c.text) {
-        <li>
-          <span class="badge" [class]="c.state === 'partial' ? 'warn' : 'unknown'">{{ c.state }}</span>
-          {{ c.text }}
-        </li>
-      }
-    </ul>
-  </section>
-}
+        @if (promoteNote()) {
+          <p class="banner warn" role="status">{{ promoteNote() }}</p>
+        }
 
-@if (pipeline(); as pipe) {
-  <section class="pipeline-view">
-    <h2 class="section">
-      Pipeline
-      <!-- The branch is part of the claim. Found by running this against the repository: the
-           newest eval run was on a feature branch, and an unlabelled "eval gate: success" reads
-           as "the department's gate is green on main" when it is not. -->
-      @if (pipe.evalGate; as gate) {
-        <span class="badge" [class]="runStateClass(gate)">
-          eval gate: {{ runStateLabel(gate) }}@if (gate.branch) { on {{ gate.branch }} }
-        </span>
-      } @else {
-        <span class="badge unknown">eval gate: no recent run</span>
-      }
-    </h2>
-    <!-- What the window cannot see, said out loud: a gap here is not a green light. -->
-    <p class="sub">{{ pipe.window }}</p>
+        @if (!loading() && visibleItems().length === 0) {
+          <p class="empty pad">Nothing here yet.</p>
+        }
 
-    @if (pipe.workflows.length === 0) {
-      <p class="empty">
-        @if (pipe.gitHubAvailable) { No workflow run in the window. }
-        @else { Could not reach GitHub, so the runs are missing — not empty. }
-      </p>
-    }
+        @if (visibleItems().length > 0) {
+          <div class="table-head" aria-hidden="true">
+            <span>Item</span>
+            <span>Title</span>
+            <span>Product</span>
+            <span>Spec</span>
+            <span>PRs</span>
+            <span>Progress</span>
+            <span>Stage</span>
+          </div>
+        }
 
-    <ul class="workflows">
-      @for (w of pipe.workflows; track w.name) {
-        <li>
-          <span class="wf-name">{{ w.name }}</span>
-          <span class="badge" [class]="runStateClass(w.latest)">{{ runStateLabel(w.latest) }}</span>
-          @if (w.latest.branch) { <code class="branch">{{ w.latest.branch }}</code> }
-          <span class="tally">
-            {{ w.passed }} passed · {{ w.failed }} failed
-            @if (w.running > 0) { · {{ w.running }} running }
-            in the window
-          </span>
-          @if (w.latest.url) {
-            <a [href]="w.latest.url" target="_blank" rel="noopener noreferrer">latest run</a>
-          }
-        </li>
-      }
-    </ul>
-  </section>
-}
+        <ul class="items">
+          @for (item of visibleItems(); track item.id) {
+            <li class="item" [class.shipped]="item.furthest === 'Shipped'"
+                [class.open]="expanded() === item.id">
+              <button type="button" class="row" (click)="toggle(item.id)"
+                      [attr.aria-expanded]="expanded() === item.id">
+                <span class="id">
+                  @if (item.source === 'draft') { <span class="badge warn">DRAFT</span> }
+                  @else if (item.issueNumber !== null) { #{{ item.issueNumber }} }
+                  @else if (item.spec) { spec {{ item.spec.number }} }
+                </span>
+                <span class="title">{{ item.title }}</span>
+                <span class="product">{{ item.product }}</span>
 
-@if (notes(); as rel) {
-  <section class="notes">
-    <h2 class="section">
-      Release notes
-      <span class="count">
-        {{ rel.total }} merged{{ selected() ? ' in ' + selected() : '' }}
-      </span>
-    </h2>
-    <!-- A list headed "release notes" implies a cut this repository cannot make. -->
-    <p class="sub">{{ rel.boundary }}</p>
+                <span class="spec-col">
+                  @if (item.spec; as spec) {
+                    <span class="num">{{ spec.number }}</span>
+                    <span class="st">{{ spec.status }}</span>
+                  } @else { <span class="none">—</span> }
+                </span>
 
-    @if (!rel.gitHubAvailable) {
-      <p class="banner warn" role="status">
-        Could not reach GitHub, so there are no notes to build — missing, not empty.
-      </p>
-    } @else if (rel.total === 0) {
-      <p class="empty">Nothing merged{{ selected() ? ' for ' + selected() : '' }} yet.</p>
-    }
+                <!-- How much work is behind this item, and whether it is green. The dot is drawn
+                     only when a run was actually found: an open pull request never has one here
+                     (`RunConclusionFor` matches a merged squash commit), and a grey dot on every
+                     row would read as a verdict where no question was asked. -->
+                <span class="prs">
+                  @if (item.pulls.length === 0) { <span class="none">—</span> }
+                  @else {
+                    <span [title]="pullSummary(item)">{{ item.pulls.length }}</span>
+                    @if (checks(item); as c) {
+                      <span class="run {{ runClass(c) }}" [title]="'checks: ' + c"></span>
+                    }
+                  }
+                </span>
 
-    @for (group of noteGroups(); track group.label) {
-      @if (group.entries.length > 0) {
-        <h3 class="group">{{ group.label }} <span class="count">{{ group.entries.length }}</span></h3>
-        <ul class="entries">
-          @for (e of group.entries; track e.number) {
-            <li>
-              <a [href]="e.url" target="_blank" rel="noopener noreferrer">#{{ e.number }}</a>
-              <span class="subject">{{ e.subject }}</span>
-              @if (e.scope) { <code class="scope">{{ e.scope }}</code> }
-              @if (e.specNumber !== null) { <span class="badge unknown">spec {{ e.specNumber }}</span> }
-              @for (p of e.products; track p) { <span class="badge unknown">{{ p }}</span> }
-              <span class="badge" [class]="runClass(e.runResult)">{{ runLabel(e.runResult) }}</span>
+                <span class="pipeline" aria-hidden="true">
+                  @for (stage of stageOrder; track stage) {
+                    <span class="dot"
+                          [class.on]="isReached(item, stage)"
+                          [class.stranded]="isStranded(item, stage)"
+                          [title]="stage + ': ' + evidence(item, stage)"></span>
+                  }
+                </span>
+                <span class="stage">{{ item.furthest }}</span>
+              </button>
+
+              @if (expanded() === item.id) {
+                <div class="detail-panel">
+                  <ol class="stages">
+                    @for (s of item.stages; track s.stage) {
+                      <li [class.on]="isReached(item, s.stage)"
+                          [class.stranded]="isStranded(item, s.stage)">
+                        <span class="name">{{ s.stage }}</span>
+                        <span class="ev">{{ s.evidence }}</span>
+                        @if (isStranded(item, s.stage)) {
+                          <span class="note">
+                            reached out of order — an earlier stage has no evidence
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ol>
+
+                  @if (item.spec; as spec) {
+                    <p class="spec">
+                      <code>{{ spec.path }}</code> — {{ spec.status }}
+                      @if (!spec.hasTicketField) {
+                        <span class="note">no Ticket: field — written before GT-031</span>
+                      } @else if (spec.ticketNumber === null) {
+                        <span class="note">no ticket: {{ spec.ticketNote }}</span>
+                      }
+                    </p>
+                  }
+
+                  @if (item.pulls.length > 0) {
+                    <ul class="pulls">
+                      @for (pr of item.pulls; track pr.number) {
+                        <li>
+                          <a [href]="pr.url" target="_blank" rel="noopener noreferrer">
+                            #{{ pr.number }}
+                          </a>
+                          <span class="pr-title">{{ pr.title }}</span>
+                          <span class="badge" [class]="pr.merged ? 'ok' : 'warn'">
+                            {{ pr.merged ? 'merged' : 'open' }}
+                          </span>
+                          @if (pr.merged) {
+                            <span class="badge" [class]="runClass(pr.runConclusion)">
+                              {{ runLabel(pr.runConclusion) }}
+                            </span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+
+                  @if (item.draftId !== null) {
+                    <div class="actions">
+                      <button type="button" (click)="promote(item)"
+                              [disabled]="busyDraft() !== null">
+                        {{ busyDraft() === item.draftId
+                            ? 'Creating the issue…'
+                            : 'Promote to a GitHub issue' }}
+                      </button>
+                      <button type="button" class="ghost" (click)="deleteDraft(item)"
+                              [disabled]="busyDraft() !== null">
+                        Delete draft
+                      </button>
+                    </div>
+                  }
+
+                  <!-- A stage that overstates its certainty is the defect this view exists to
+                       avoid. -->
+                  @for (caveat of caveats(item); track caveat) {
+                    <p class="caveat">{{ caveat }}</p>
+                  }
+                </div>
+              }
             </li>
           }
         </ul>
       }
-    }
-  </section>
-}
 
-<footer class="foot">
-  Nothing here is stored. Every state is derived from an issue, a spec header, a pull request or a
-  workflow run, so this page cannot disagree with the repository.
-</footer>
+      @case ('pipeline') {
+        @if (pipeline(); as pipe) {
+          <section class="card">
+            <div class="card-head">
+              <h2>Workflows</h2>
+              <!-- The branch is part of the claim. Found by running this against the repository:
+                   the newest eval run was on a feature branch, and an unlabelled "eval gate:
+                   success" reads as "the department's gate is green on main" when it is not. -->
+              @if (pipe.evalGate; as gate) {
+                <span class="badge" [class]="runStateClass(gate)">
+                  eval gate: {{ runStateLabel(gate) }}@if (gate.branch) { on {{ gate.branch }} }
+                </span>
+              } @else {
+                <span class="badge unknown">eval gate: no recent run</span>
+              }
+            </div>
+            <!-- What the window cannot see, said out loud: a gap here is not a green light. -->
+            <p class="sub">{{ pipe.window }}</p>
+
+            @if (pipe.workflows.length === 0) {
+              <p class="empty">
+                @if (pipe.gitHubAvailable) { No workflow run in the window. }
+                @else { Could not reach GitHub, so the runs are missing — not empty. }
+              </p>
+            }
+
+            <ul class="workflows">
+              @for (w of pipe.workflows; track w.name) {
+                <li>
+                  <span class="wf-name">{{ w.name }}</span>
+                  <span class="badge" [class]="runStateClass(w.latest)">
+                    {{ runStateLabel(w.latest) }}
+                  </span>
+                  @if (w.latest.branch) { <code class="branch">{{ w.latest.branch }}</code> }
+                  <span class="tally">
+                    {{ w.passed }} passed · {{ w.failed }} failed
+                    @if (w.running > 0) { · {{ w.running }} running }
+                    in the window
+                  </span>
+                  @if (w.latest.url) {
+                    <a [href]="w.latest.url" target="_blank" rel="noopener noreferrer">latest run</a>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2>Eval suite</h2></div>
+            <!-- The cost is stated before the click, not discovered after it: measured at 2m40s
+                 on Windows, where the suite shells out once per fixture. -->
+            <div class="actions">
+              <button type="button" (click)="runEvals()" [disabled]="evalsRunning()">
+                {{ evalsRunning()
+                    ? 'Running — this takes a few minutes…'
+                    : 'Run the eval suite now (~3 min)' }}
+              </button>
+              <span class="tally">
+                Runs <code>evals/run.sh</code> here, not on GitHub. The gate badge above is the
+                last CI run.
+              </span>
+            </div>
+
+            @if (evals(); as ev) {
+              @if (!ev.ran) {
+                <p class="banner bad" role="alert">
+                  <strong>The suite could not be run.</strong> {{ ev.error }}
+                </p>
+              } @else {
+                <p class="banner" [class.bad]="ev.failed > 0" [class.warn]="ev.failed === 0"
+                   role="status">
+                  <strong>{{ ev.passed }} of {{ ev.total }} passed ({{ ev.passRatePct }}%).</strong>
+                  @if (ev.failed === 0) { Nothing failed. }
+                  @else { {{ ev.failed }} failed — listed below. }
+                </p>
+                <!-- Only the failures. A list of 32 passes is noise; the one that failed is the
+                     news. -->
+                <ul class="entries">
+                  @for (t of evalFailures(); track t.task) {
+                    <li>
+                      <span class="badge bad">{{ t.status }}</span>
+                      <code class="scope">{{ t.task }}</code>
+                      <span class="subject">{{ t.detail }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </section>
+        }
+      }
+
+      @case ('releases') {
+        @if (notes(); as rel) {
+          <section class="card">
+            <div class="card-head">
+              <h2>Merged</h2>
+              <span class="count">
+                {{ rel.total }} merged{{ selected() ? ' in ' + selected() : '' }}
+              </span>
+            </div>
+            <!-- A list headed "release notes" implies a cut this repository cannot make. -->
+            <p class="sub">{{ rel.boundary }}</p>
+
+            @if (!rel.gitHubAvailable) {
+              <p class="banner warn" role="status">
+                Could not reach GitHub, so there are no notes to build — missing, not empty.
+              </p>
+            } @else if (rel.total === 0) {
+              <p class="empty">Nothing merged{{ selected() ? ' for ' + selected() : '' }} yet.</p>
+            }
+
+            @for (group of noteGroups(); track group.label) {
+              @if (group.entries.length > 0) {
+                <h3 class="group">
+                  {{ group.label }} <span class="count">{{ group.entries.length }}</span>
+                </h3>
+                <ul class="entries">
+                  @for (e of group.entries; track e.number) {
+                    <li>
+                      <a [href]="e.url" target="_blank" rel="noopener noreferrer">#{{ e.number }}</a>
+                      <span class="subject">{{ e.subject }}</span>
+                      @if (e.scope) { <code class="scope">{{ e.scope }}</code> }
+                      @if (e.specNumber !== null) {
+                        <span class="badge unknown">spec {{ e.specNumber }}</span>
+                      }
+                      @for (p of e.products; track p) { <span class="badge unknown">{{ p }}</span> }
+                      <span class="badge" [class]="runClass(e.runResult)">
+                        {{ runLabel(e.runResult) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </section>
+        }
+      }
+
+      @case ('department') {
+        @if (department(); as dept) {
+          <section class="counters" aria-label="Department state">
+            <div class="counter">
+              <span class="n">{{ dept.counts.done }}</span><span class="l">done</span>
+            </div>
+            <div class="counter">
+              <span class="n">{{ dept.counts.partial }}</span><span class="l">partial</span>
+            </div>
+            <div class="counter">
+              <span class="n">{{ dept.counts.todo }}</span><span class="l">todo</span>
+            </div>
+            <div class="counter">
+              <span class="n">{{ dept.goldenTasks }}</span><span class="l">golden tasks</span>
+            </div>
+            @if (dept.counts.undated > 0) {
+              <div class="counter bad">
+                <span class="n">{{ dept.counts.undated }}</span>
+                <span class="l">ticked, undated</span>
+              </div>
+            }
+          </section>
+          @if (dept.error) {
+            <p class="banner bad">{{ dept.error }}</p>
+          }
+        }
+
+        @if (department()?.unfinished?.length) {
+          <section class="card unfinished">
+            <div class="card-head"><h2>Checklist — still open</h2></div>
+            <ul>
+              @for (c of department()!.unfinished; track c.text) {
+                <li>
+                  <span class="badge" [class]="c.state === 'partial' ? 'warn' : 'unknown'">
+                    {{ c.state }}
+                  </span>
+                  <!-- A checklist line in PROGRESS.md can be several paragraphs. Capped and
+                       scrolled rather than clipped: a scrollbar says there is more, and silently
+                       truncating the department's own record is the kind of half-truth this
+                       page exists to avoid. -->
+                  <span class="text">{{ c.text }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if ((products()?.orphans ?? []).length > 0) {
+          <section class="card orphans">
+            <div class="card-head"><h2>Specs naming no known product</h2></div>
+            <p class="sub">
+              Shown rather than dropped — a typo in a <code>Product:</code> header is otherwise
+              invisible.
+            </p>
+            <ul>
+              @for (s of products()!.orphans; track s.path) {
+                <li>
+                  <code>{{ s.path }}</code> — <strong>{{ s.product }}</strong> ({{ s.status }})
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    }
+
+    <footer class="foot">
+      No status is stored. Every stage is derived from an issue, a spec header, a pull request or
+      a workflow run, so this page cannot disagree with the repository.
+    </footer>
+  </div>
+</main>

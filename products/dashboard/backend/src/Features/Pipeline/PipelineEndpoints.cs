@@ -38,6 +38,8 @@ public static class PipelineEndpoints
     {
         services.AddSingleton<ListPipelineHandler>();
         services.AddSingleton<ListReleaseNotesHandler>();
+        services.AddSingleton<IEvalRunner, EvalRunner>();
+        services.AddSingleton<RunEvalsHandler>();
         return services;
     }
 
@@ -49,6 +51,16 @@ public static class PipelineEndpoints
         app.MapGet("/api/release-notes", async (
             string? product, ListReleaseNotesHandler handler, CancellationToken ct) =>
             Http.Json(await handler.Handle(new ListReleaseNotes(product), ct)));
+
+        // POST, and only on request. Measured at 2m40s on Windows, so running it on a page load
+        // would make every refresh a denial of service against the owner's own machine.
+        app.MapPost("/api/evals/run", async (RunEvalsHandler handler, CancellationToken ct) =>
+        {
+            var result = await handler.Handle(new RunEvals(), ct);
+            // A failing suite is a 200 with failures in it. Only a suite that could not run at all
+            // is an error, because "could not run" and "ran and failed" are different answers.
+            return Http.Json(result, result.Ran ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+        });
 
         return app;
     }
