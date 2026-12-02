@@ -23,8 +23,11 @@ means `docker compose up` brings the whole stack up from a clean state, migratio
 new behaviour is exercised **through the stack** — through nginx on the published port, not against
 `dotnet run` and not only in tests. Record the verification in the PR.
 
-This is a manual step: CI builds both images on every PR but deploys nothing, and no CI job starts a
-stack. Azure remains production and stays owner-gated (`GO-LIVE.md` §2–3).
+CI does start each stack on every PR — the `smoke` job brings it up, waits for `/health` and drives
+a request through nginx to the API and the database — so the basics are gated rather than asserted.
+Deployment itself is still manual: CI deploys nothing, and a smoke test proves the stack runs, not
+that your change behaves. Exercise the new behaviour yourself and record it. Azure remains
+production and stays owner-gated (`GO-LIVE.md` §2–3).
 
 ## Observability
 

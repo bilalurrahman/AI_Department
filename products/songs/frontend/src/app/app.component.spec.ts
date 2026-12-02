@@ -255,7 +255,11 @@ describe('AppComponent', () => {
 
     c.loadMore();
 
+    // expectNone throws if a request was made, so this does assert — Jasmine just does not count
+    // it, and warns the spec has no expectations. One real assertion silences a warning that would
+    // otherwise train everyone to ignore it, including on a spec that genuinely asserts nothing.
     httpMock.expectNone((r) => r.method === 'GET' && r.url === '/favourites');
+    expect(c.loadingMore).toBeFalse();
   });
 
   it('ignores a second Load more while one is in flight', () => {

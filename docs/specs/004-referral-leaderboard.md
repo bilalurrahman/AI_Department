@@ -2,6 +2,7 @@
 
 Status: Shipped
 Owner: bilal   Product: Waitlist   Date: 2026-11-29
+Ticket: none (direct owner request, 2026-11-29)
 
 > **Approved by the owner on 2026-11-29; shipped.** Builds on the shipped Waitlist vertical
 > (spec 002, PRs #12–#16) and the owner-auth stats endpoint. No cloud, no new secret, no schema
