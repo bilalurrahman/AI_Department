@@ -2,30 +2,10 @@
 // in src/styles.scss: it is not component-specific, and one component renders the whole page, so
 // keeping it here pushed this sheet past the 4 kB per-component budget.
 
-.facts {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  li {
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 0.1rem 0.6rem;
-    font-size: 0.6875rem;
-    color: var(--muted);
-  }
-  .off { color: var(--faint); }
-  .bad { border-color: var(--bad); color: var(--bad); }
-  .tool { border-color: var(--accent); color: var(--accent); }
-}
-
 // The row's columns, shared by the header strip so the two line up exactly.
 %cols {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr) 8rem 5rem 5.5rem;
+  grid-template-columns: 5rem minmax(0, 1fr) 7rem 6.5rem 4rem 5rem 5.5rem;
   align-items: center;
   gap: 0.9rem;
 }
@@ -86,6 +66,44 @@
     white-space: nowrap;
   }
   .stage { font-size: 0.75rem; text-align: right; color: var(--muted); }
+
+  // The spec number carries the weight; its status is the smaller half of the same fact.
+  .spec-col {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    min-width: 0;
+
+    .num { font-family: var(--mono); font-size: 0.75rem; }
+    .st {
+      font-size: 0.6875rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .prs {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .none { color: var(--faint); }
+
+  .run {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--faint);
+
+    &.ok { background: var(--ok); }
+    &.bad { background: var(--bad); }
+    &.warn { background: var(--warn); }
+  }
 }
 
 // A connected track, not five loose dots: the stages are a sequence and the line says so.
@@ -175,6 +193,14 @@
   li:last-child { border-bottom: 0; }
 
   .text { max-height: 7rem; overflow-y: auto; line-height: 1.55; }
+}
+
+// Narrow enough that seven columns squeeze the title. The two extra facts are in the expanded
+// row either way, so they go first rather than the title getting ellipsed to nothing.
+@media (max-width: 1180px) {
+  .table-head span:nth-child(4), .table-head span:nth-child(5) { display: none; }
+  .row .spec-col, .row .prs { display: none; }
+  .table-head, .row { grid-template-columns: 5rem minmax(0, 1fr) 8rem 5rem 5.5rem; }
 }
 
 @media (max-width: 760px) {

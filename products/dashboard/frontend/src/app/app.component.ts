@@ -337,6 +337,26 @@ export class AppComponent {
       .map((s) => s.caveat as string);
   }
 
+  /**
+   * One conclusion for the row's pull requests, so the table can say whether the work behind an
+   * item is green without expanding it. `null` from `gh` means "no run in the recent window", not
+   * a failure — so a row holding one of those is never reported as green, and never as red either.
+   */
+  /** Hover text for the count: a bare `6` does not say how much of it is already in. */
+  pullSummary(item: JourneyItem): string {
+    const merged = item.pulls.filter((p) => p.merged).length;
+    const n = item.pulls.length;
+    return `${n} pull request${n === 1 ? '' : 's'}, ${merged} merged`;
+  }
+
+  checks(item: JourneyItem): string | null {
+    const got = item.pulls.map((p) => p.runConclusion);
+    if (got.length === 0) return null;
+    if (got.includes('failure') || got.includes('mixed')) return 'failure';
+    if (got.includes('pending')) return 'pending';
+    return got.every((c) => c === 'success') ? 'success' : null;
+  }
+
   runClass(conclusion: string | null): string {
     switch (conclusion) {
       case 'success':

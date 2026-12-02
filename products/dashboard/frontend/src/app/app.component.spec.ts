@@ -615,6 +615,29 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.totalUnfinished()).toBe(1);
   });
 
+  // The PRs column claims one state for several runs. A capped run list means `null` is "no run
+  // in the window", so the one thing that must never happen is a row with an unknown run
+  // reported as green — and the one below it, a failure hidden by a success.
+  it('never calls the checks green when a run is missing, or when one failed', () => {
+    const fixture = create({
+      items: [item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: null }] })],
+      gitHubAvailable: true,
+      gitHubError: null,
+    });
+    const c = fixture.componentInstance;
+
+    expect(c.checks(item({ pulls: [] }))).toBeNull();
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }] }))).toBe('success');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: null }] }))).toBeNull();
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'failure' }] }))).toBe('failure');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'pending' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'mixed' }] }))).toBe('failure');
+    expect(c.checks(item({ pulls: [{ number: 1, title: 't', url: null, merged: true, runConclusion: 'success' }, { number: 2, title: 't', url: null, merged: true, runConclusion: 'pending' }] }))).toBe('pending');
+
+    // With nothing found the row draws no dot at all. A grey one on every row reads as a verdict,
+    // and an open pull request never has a conclusion here by construction.
+    expect(fixture.nativeElement.querySelector('.prs .run')).toBeNull();
+  });
+
   it('tells the owner how to start the API when it is not running', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

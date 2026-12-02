@@ -241,6 +241,8 @@
             <span>Item</span>
             <span>Title</span>
             <span>Product</span>
+            <span>Spec</span>
+            <span>PRs</span>
             <span>Progress</span>
             <span>Stage</span>
           </div>
@@ -259,6 +261,27 @@
                 </span>
                 <span class="title">{{ item.title }}</span>
                 <span class="product">{{ item.product }}</span>
+
+                <span class="spec-col">
+                  @if (item.spec; as spec) {
+                    <span class="num">{{ spec.number }}</span>
+                    <span class="st">{{ spec.status }}</span>
+                  } @else { <span class="none">—</span> }
+                </span>
+
+                <!-- How much work is behind this item, and whether it is green. The dot is drawn
+                     only when a run was actually found: an open pull request never has one here
+                     (`RunConclusionFor` matches a merged squash commit), and a grey dot on every
+                     row would read as a verdict where no question was asked. -->
+                <span class="prs">
+                  @if (item.pulls.length === 0) { <span class="none">—</span> }
+                  @else {
+                    <span [title]="pullSummary(item)">{{ item.pulls.length }}</span>
+                    @if (checks(item); as c) {
+                      <span class="run {{ runClass(c) }}" [title]="'checks: ' + c"></span>
+                    }
+                  }
+                </span>
 
                 <span class="pipeline" aria-hidden="true">
                   @for (stage of stageOrder; track stage) {

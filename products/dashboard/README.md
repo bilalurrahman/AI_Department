@@ -45,6 +45,17 @@ repository's and not a product's.
 The number beside a product is its **unfinished** items. A product with none shows no number
 rather than a `0`, which reads as a failed fetch.
 
+The work table shows, per row: the item, its title, its product, **its spec** (number and status),
+**how many pull requests** are behind it, the five-stage progress track and the furthest stage it
+reached. Hovering the pull-request count says how many of them are merged. Spec and PRs are the
+two widest facts and the first to go when the window is narrow — under about 1180px they drop out
+rather than squeezing the title, and both are in the expanded row either way.
+
+Next to the count, a coloured dot is the checks result for that work — and it appears **only when a
+run was actually found**. An open pull request never has one (the result is read from a merged
+squash commit), and `gh run list` is capped, so an older merge has none either. A grey dot on every
+row would read as a verdict where no question was asked, so nothing is drawn.
+
 Each item's journey is **Request → Analyze → Build → Verify → Shipped**, with the evidence for
 every stage shown next to it. Click a row to expand it.
 

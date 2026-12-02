@@ -81,6 +81,12 @@ Versions pinned in csproj/package.json.
   the load error and "could not reach GitHub" — sit outside the switch, because they are true of
   every view and a warning only one view shows is a warning the owner misses.
   `shows_one_view_at_a_time_without_re_fetching_anything` pins both halves.
+- **The work table's checks dot is drawn only when a run was found.** `RunConclusionFor` reads the
+  run of a *merged* pull request's squash commit, so an open one has no conclusion by construction,
+  and the capped run window leaves older merges without one too. Rendering those as a grey dot puts
+  a verdict on every row where no question was asked — the same defect as an empty list that means
+  "could not ask". `never_calls_the_checks_green_when_a_run_is_missing_or_when_one_failed` pins it,
+  along with the aggregation: a failure anywhere wins, and one unknown run blocks `success`.
 - **Never store a status.** Spec 008's first requirement: every state is *derived* from an issue, a
   spec header, a pull request or a workflow run. A status column of our own would be the
   ticked-box-that-is-false defect with a UI on top, which is the thing this exists to prevent. The
