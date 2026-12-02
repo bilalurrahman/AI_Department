@@ -1,0 +1,206 @@
+// Component-specific rules only. Page-level utilities (.banner, .badge, .counter, .section,
+// .sub, .empty, .foot) live in src/styles.scss: they are not component-specific, and keeping
+// them here pushed this one component — which renders the whole page — past the 4 kB
+// per-component style budget.
+
+:host {
+  display: block;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+
+  h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
+}
+
+.refresh {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { border-color: var(--accent); }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+
+  button {
+    border: 1px solid transparent;
+    background: none;
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 0.35rem 0.7rem;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover { color: inherit; }
+    &.on { background: var(--panel); border-color: var(--line); color: inherit; font-weight: 600; }
+  }
+}
+
+.product code { font-family: var(--mono); font-size: 0.8125rem; color: var(--muted); }
+.product { margin: 1rem 0 0; }
+
+.facts {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+
+  li {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .off { opacity: 0.6; }
+  .bad { border-color: var(--bad); color: var(--bad); }
+  .tool { border-color: var(--accent); color: var(--accent); }
+}
+
+.items { list-style: none; margin: 0; padding: 0; }
+
+.item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 0.4rem;
+  background: var(--panel);
+  overflow: hidden;
+
+  &.shipped { opacity: 0.72; }
+  &.shipped:hover { opacity: 1; }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+
+  &:hover { background: var(--hover); }
+
+  .id { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .product { font-size: 0.75rem; color: var(--muted); }
+  .stage { font-size: 0.75rem; min-width: 4.5rem; text-align: right; color: var(--muted); }
+}
+
+.pipeline { display: inline-flex; gap: 0.2rem; }
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+
+  &.on { background: var(--ok); border-color: var(--ok); }
+  // A later stage with evidence but a gap behind it. Drawn differently so completion out of
+  // order never reads as completion.
+  &.stranded { background: none; border-color: var(--warn); border-style: dashed; }
+}
+
+.detail-panel {
+  border-top: 1px solid var(--line);
+  padding: 0.8rem;
+  font-size: 0.875rem;
+}
+
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: grid;
+    grid-template-columns: 5rem 1fr;
+    gap: 0.6rem;
+    padding: 0.2rem 0;
+    color: var(--muted);
+
+    &.on { color: inherit; }
+    &.stranded .name { color: var(--warn); }
+  }
+
+  .name { font-weight: 600; font-size: 0.8125rem; }
+  .ev { font-size: 0.8125rem; }
+  .note { grid-column: 2; color: var(--warn); font-size: 0.75rem; }
+}
+
+.spec {
+  margin: 0.7rem 0 0;
+
+  code { font-family: var(--mono); font-size: 0.8125rem; }
+  .note { color: var(--muted); font-size: 0.75rem; margin-left: 0.4rem; }
+}
+
+.pulls {
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+
+  li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; flex-wrap: wrap; }
+  a { font-family: var(--mono); font-size: 0.8125rem; color: var(--accent); }
+  .pr-title { font-size: 0.8125rem; color: var(--muted); }
+}
+
+.caveat {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-left: 2px solid var(--warn);
+  background: var(--warn-bg);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.orphans, .unfinished {
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  li {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    padding: 0.5rem 0.7rem;
+    margin-bottom: 0.3rem;
+    font-size: 0.875rem;
+  }
+  code { font-family: var(--mono); font-size: 0.8125rem; }
+}
+
+@media (max-width: 680px) {
+  .row {
+    grid-template-columns: 4.5rem 1fr;
+    row-gap: 0.3rem;
+
+    .product { grid-column: 1; }
+    .pipeline { grid-column: 2; justify-self: start; }
+    .stage { grid-column: 2; text-align: left; }
+  }
+}

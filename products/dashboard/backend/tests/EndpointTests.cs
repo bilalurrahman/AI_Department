@@ -1,0 +1,298 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Dashboard.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+using Xunit;
+
+namespace Dashboard.Tests;
+
+/// <summary>
+/// A `gh` that answers from a script instead of the network. Spec 008's test plan requires this:
+/// a test that shelled out to the real `gh` would break CI the first time a token expired, and
+/// would depend on the live state of this repository.
+/// </summary>
+internal sealed class FakeGh(bool available = true) : IGh
+{
+    public bool Available { get; } = available;
+    public List<IReadOnlyList<string>> Calls { get; } = [];
+    public Dictionary<string, string> Responses { get; } = [];
+    public string? ForcedError { get; set; }
+
+    public Task<GhResult> RunAsync(IReadOnlyList<string> args, CancellationToken ct = default)
+    {
+        Calls.Add(args);
+        if (!Available) return Task.FromResult(GhResult.Failed("gh not available"));
+        if (ForcedError is not null) return Task.FromResult(GhResult.Failed(ForcedError));
+        var kind = args.Count > 0 ? args[0] : "";
+        return Task.FromResult(new GhResult(true, Responses.GetValueOrDefault(kind, "[]"), null));
+    }
+}
+
+public sealed class EndpointTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "dashapp-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeGh _gh = new();
+
+    public EndpointTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "specs"));
+        Directory.CreateDirectory(Path.Combine(_root, "docs", "department"));
+        Directory.CreateDirectory(Path.Combine(_root, "products", "songs", "backend"));
+        Directory.CreateDirectory(Path.Combine(_root, "products", "songs", "frontend"));
+        Directory.CreateDirectory(Path.Combine(_root, "products", "shortener", "backend"));
+        Directory.CreateDirectory(Path.Combine(_root, "scripts"));
+
+        Write("docs/specs/000-template.md", "# Spec NNN: <title>\nStatus: Draft\n");
+        Write("docs/specs/006-favourite-songs.md", """
+            # Spec 006: Favourite songs
+            Status: Shipped
+            Owner: bilal   Product: Songs   Date: 2026-11-29
+            Ticket: #24 (<https://example.invalid/24>)
+            """);
+        Write("docs/specs/009-ghost.md", """
+            # Spec 009: A spec for a product that does not exist
+            Status: Draft
+            Owner: bilal   Product: nosuchproduct   Date: 2026-12-02
+            Ticket: none (direct owner request)
+            """);
+        Write("products/songs/docker-compose.yml", "services:\n  db:\n    image: x\n  api:\n    image: y\n");
+        Write("scripts/restore-test.sh", "case \"$product\" in\n  songs) db_default=Songs ;;\nesac\n");
+        Write("docs/department/PROGRESS.md", "- [x] Done — 2026-12-02\n- [ ] Bicep IaC\n");
+        Write("docs/department/golden-tasks.md", "**31 tasks as of 2026-12-02.** From the PLAYBOOK.");
+    }
+
+    private void Write(string relative, string content)
+    {
+        var path = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private WebApplicationFactory<Program> App() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("RepoRoot", _root);
+            b.ConfigureServices(s =>
+            {
+                s.RemoveAll<IGh>();
+                s.AddSingleton<IGh>(_gh);
+            });
+        });
+
+    [Fact]
+    public async Task Health_answers_ok()
+    {
+        using var client = App().CreateClient();
+        var response = await client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"status\":\"ok\"", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Lists_every_product_on_disk_with_what_it_has()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/products");
+        var products = view.GetProperty("products").EnumerateArray().ToList();
+
+        Assert.Equal(["shortener", "songs"], products.Select(p => p.GetProperty("name").GetString()));
+
+        var songs = products.Single(p => p.GetProperty("name").GetString() == "songs");
+        Assert.True(songs.GetProperty("hasFrontend").GetBoolean());
+        Assert.True(songs.GetProperty("hasComposeStack").GetBoolean());
+        Assert.True(songs.GetProperty("hasDatabase").GetBoolean());
+        Assert.True(songs.GetProperty("hasRestoreTest").GetBoolean());
+
+        // No compose stack, so no database and no restore test is expected — GT-027's scoping.
+        var shortener = products.Single(p => p.GetProperty("name").GetString() == "shortener");
+        Assert.False(shortener.GetProperty("hasComposeStack").GetBoolean());
+        Assert.False(shortener.GetProperty("hasDatabase").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Attaches_a_spec_to_its_product_case_insensitively()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/products");
+        var songs = view.GetProperty("products").EnumerateArray()
+            .Single(p => p.GetProperty("name").GetString() == "songs");
+
+        // The spec says "Songs", the directory is "songs".
+        var specs = songs.GetProperty("specs").EnumerateArray().ToList();
+        Assert.Single(specs);
+        Assert.Equal(6, specs[0].GetProperty("number").GetInt32());
+    }
+
+    // A spec whose Product: matches nothing is shown, not dropped: silently discarding it is how
+    // a typo'd header becomes invisible.
+    [Fact]
+    public async Task Reports_a_spec_that_names_no_known_product_as_an_orphan()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/products");
+        var orphans = view.GetProperty("orphans").EnumerateArray().ToList();
+        Assert.Single(orphans);
+        Assert.Equal(9, orphans[0].GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_template_is_not_listed_as_a_spec()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/products");
+        var all = view.GetProperty("products").EnumerateArray()
+            .SelectMany(p => p.GetProperty("specs").EnumerateArray())
+            .Concat(view.GetProperty("orphans").EnumerateArray())
+            .Select(s => s.GetProperty("number").GetInt32());
+        Assert.DoesNotContain(0, all);
+    }
+
+    [Fact]
+    public async Task Reports_the_department_checklist()
+    {
+        using var client = App().CreateClient();
+        var state = await client.GetFromJsonAsync<JsonElement>("/api/department");
+
+        Assert.Equal(1, state.GetProperty("counts").GetProperty("done").GetInt32());
+        Assert.Equal(1, state.GetProperty("counts").GetProperty("todo").GetInt32());
+        Assert.Equal(31, state.GetProperty("goldenTasks").GetInt32());
+        Assert.Single(state.GetProperty("unfinished").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Builds_a_journey_from_an_issue_its_spec_and_its_pull_request()
+    {
+        _gh.Responses["issue"] = """
+            [{"number":24,"title":"create an app to add favourite songs","state":"CLOSED",
+              "body":"", "createdAt":"2026-11-29T00:00:00Z","closedAt":null,"labels":[]}]
+            """;
+        _gh.Responses["pr"] = """
+            [{"number":28,"title":"feat(songs): Angular UI","state":"MERGED","body":"Closes #24.",
+              "url":"https://example.invalid/28","mergedAt":"2026-11-30T00:00:00Z",
+              "createdAt":"2026-11-30T00:00:00Z","files":[{"path":"products/songs/frontend/x.ts"}],
+              "mergeCommit":{"oid":"deadbeef"}}]
+            """;
+        _gh.Responses["run"] = """
+            [{"workflowName":"CI","conclusion":"success","status":"completed",
+              "headSha":"deadbeef","event":"push","url":"https://example.invalid/r",
+              "createdAt":"2026-11-30T00:00:00Z"}]
+            """;
+
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/journey");
+
+        Assert.True(view.GetProperty("gitHubAvailable").GetBoolean());
+        var items = view.GetProperty("items").EnumerateArray().ToList();
+
+        var item = items.Single(i =>
+            i.GetProperty("issueNumber").ValueKind != JsonValueKind.Null
+            && i.GetProperty("issueNumber").GetInt32() == 24);
+
+        Assert.Equal("songs", item.GetProperty("product").GetString());
+        Assert.Equal(6, item.GetProperty("spec").GetProperty("number").GetInt32());
+        Assert.Equal([28], item.GetProperty("pulls").EnumerateArray()
+            .Select(p => p.GetProperty("number").GetInt32()));
+        Assert.Equal("Shipped", item.GetProperty("furthest").GetString());
+        Assert.All(item.GetProperty("stages").EnumerateArray(),
+            s => Assert.True(s.GetProperty("reached").GetBoolean()));
+    }
+
+    // Spec 006 is attached to issue #24, so it must not also appear as a spec-only item.
+    [Fact]
+    public async Task A_spec_attached_to_an_issue_is_not_listed_twice()
+    {
+        _gh.Responses["issue"] = """
+            [{"number":24,"title":"x","state":"CLOSED","body":"","createdAt":null,"closedAt":null,"labels":[]}]
+            """;
+
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/journey");
+        var withSpec6 = view.GetProperty("items").EnumerateArray()
+            .Count(i => i.GetProperty("spec").ValueKind != JsonValueKind.Null
+                        && i.GetProperty("spec").GetProperty("number").GetInt32() == 6);
+        Assert.Equal(1, withSpec6);
+    }
+
+    // The four specs the owner asked for directly have no issue. A view whose job is to show
+    // everything cannot drop them.
+    [Fact]
+    public async Task A_spec_with_no_issue_still_appears()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/journey");
+        var sources = view.GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("source").GetString()).ToList();
+        Assert.Contains("spec", sources);
+        Assert.Equal(2, sources.Count);
+    }
+
+    [Fact]
+    public async Task Filters_the_journey_by_product()
+    {
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/journey?product=SONGS");
+        var items = view.GetProperty("items").EnumerateArray().ToList();
+        Assert.Single(items);
+        Assert.Equal("songs", items[0].GetProperty("product").GetString());
+    }
+
+    // The failure mode that matters: everything read from disk must still render, and the GitHub
+    // half must say it could not be asked rather than showing an empty list.
+    [Fact]
+    public async Task Still_serves_the_file_derived_view_when_gh_is_unavailable()
+    {
+        var offline = new FakeGh(available: false);
+        using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("RepoRoot", _root);
+            b.ConfigureServices(s => { s.RemoveAll<IGh>(); s.AddSingleton<IGh>(offline); });
+        });
+        using var client = app.CreateClient();
+
+        var products = await client.GetFromJsonAsync<JsonElement>("/api/products");
+        Assert.Equal(2, products.GetProperty("products").GetArrayLength());
+
+        var journey = await client.GetFromJsonAsync<JsonElement>("/api/journey");
+        Assert.False(journey.GetProperty("gitHubAvailable").GetBoolean());
+        Assert.False(string.IsNullOrWhiteSpace(journey.GetProperty("gitHubError").GetString()));
+
+        // The specs are still there, and Build says why it is empty.
+        var item = journey.GetProperty("items").EnumerateArray().First();
+        var build = item.GetProperty("stages").EnumerateArray()
+            .Single(s => s.GetProperty("stage").GetString() == "Build");
+        Assert.Equal("could not reach GitHub", build.GetProperty("evidence").GetString());
+    }
+
+    [Fact]
+    public async Task A_gh_error_is_reported_rather_than_read_as_empty_data()
+    {
+        _gh.ForcedError = "could not resolve host: github.com";
+
+        using var client = App().CreateClient();
+        var view = await client.GetFromJsonAsync<JsonElement>("/api/journey");
+
+        Assert.False(view.GetProperty("gitHubAvailable").GetBoolean());
+        Assert.Contains("github.com", view.GetProperty("gitHubError").GetString());
+    }
+
+    [Fact]
+    public async Task Asks_gh_for_issues_pull_requests_and_runs_with_an_explicit_limit()
+    {
+        using var client = App().CreateClient();
+        await client.GetAsync("/api/journey");
+
+        Assert.Contains(_gh.Calls, c => c[0] == "issue" && c.Contains("--limit"));
+        Assert.Contains(_gh.Calls, c => c[0] == "pr" && c.Contains("--limit"));
+        Assert.Contains(_gh.Calls, c => c[0] == "run" && c.Contains("--limit"));
+        // mergeCommit is what lets a run conclusion attach to a real commit instead of a guess.
+        Assert.Contains(_gh.Calls, c => c[0] == "pr" && c.Any(a => a.Contains("mergeCommit")));
+    }
+}
