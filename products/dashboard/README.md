@@ -48,6 +48,15 @@ and from that moment **GitHub owns the text**. The item reappears as an issue, i
 like everything else, and the local row becomes a pointer rather than a second copy. Promotion is
 one-way; **Delete draft** works only before it.
 
+**Labels, and why they matter.** Promote applies only labels that already exist, and this
+repository has no `product:*` or `type:*` labels — so today both are skipped and reported. The item
+still stays under the right product, because the promoted draft records which product you filed it
+against and the journey view falls back to that. If you create the labels once
+(`gh label create product:songs`, `gh label create type:bug`, and so on) promote will attach them
+and the link becomes GitHub-native, which is better: it survives even if this machine's drafts
+database does not. The dashboard will never create a label itself — a typo would silently add one
+to the repository.
+
 Drafts live in `~/.config/ai-department/dashboard.db`. Set `AI_DEPT_DASHBOARD_DB` to put them
 elsewhere. This is the only thing the dashboard stores, and it stores no status — see below.
 

@@ -1,0 +1,32 @@
+fix(dashboard): promoting a draft dropped it out of the product it was filed against
+
+Found by promoting a real draft, which is the one path every test faked. Issue
+#114 was filed against songs and came back `product: unassigned` — gone from the
+songs tab. Not an edge case: this repository has only GitHub's default labels, so
+promote skips `product:songs` and `type:chore` every time and the issue carries no
+evidence of which product it is about. Every promote did this.
+
+`ResolveProduct` now considers, strongest evidence first: the spec header, a
+`product:` label on the issue, the paths a referencing pull request touched, and
+last the product the promoted draft was filed against.
+
+That last one is provenance, not status. It says where a request came from — the
+product the owner picked — never how far it has got, so it is not the thing this
+product refuses to store. The distinction is written into the hard rules next to
+it, because a `product` read out of the drafts table looks exactly like the
+violation the next agent will want to revert, and a stage or status read from the
+same table genuinely would be one.
+
+The `product:` label step is the better fix and costs nothing today: the labels do
+not exist, promote will never create one, but if the owner creates them once the
+link becomes GitHub-native and survives this machine's database. The README says
+so.
+
+Failing tests first, both through the real endpoint: a promoted draft keeps its
+product, and a `product:` label on the issue wins over the draft's record. 170 →
+172 backend.
+
+Verified live after the fix: #114 renders under songs, as an issue, with its title
+intact. Issue closed.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>

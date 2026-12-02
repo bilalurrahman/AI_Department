@@ -58,6 +58,16 @@ Versions pinned in csproj/package.json.
   the text). It is never a competing copy, which is how two sources of truth are avoided rather
   than synchronised. Do not add a status, state or stage column to it, and do not cache issue
   titles, labels or bodies in it.
+- **A promoted draft's `product` is provenance, and the journey view may read it.** It says where
+  a request came from — the product the owner picked when filing it — never how far it has got, so
+  it is not the status this product refuses to store. It is the **last** evidence `ResolveProduct`
+  considers, after the spec header, a `product:` label on the issue, and the paths a referencing
+  pull request touched. It exists because this repository has no `product:*` labels, so promote
+  skips them and the issue carries no product at all: without this, every promoted item fell out
+  of the tab it was filed against. Found by promoting a real draft (#114), not by a test; pinned by
+  `A_promoted_draft_keeps_the_product_it_was_filed_against`. Do not remove it as a "stored state"
+  violation, and do not extend it — a stage, status or title read from the drafts table **would**
+  be one.
 - **Promotion is one-way, and the issue is created before the number is recorded.** The reverse
   would risk marking a draft promoted when no issue exists — a lie this dashboard could never
   detect. A second promote is refused by `UPDATE … WHERE issue_number IS NULL` in the store, not by

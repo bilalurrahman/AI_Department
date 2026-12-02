@@ -483,4 +483,62 @@ public sealed class EndpointTests : IDisposable
                 s.AddSingleton(runner);
             });
         });
+
+    // ---- promotion must not lose the product ------------------------------------------------
+
+    // Found by promoting a real draft (#114): the repository has no `product:*` labels, so promote
+    // skips them, the issue carries no evidence of which product it is about, and the item came
+    // back `unassigned` — gone from the tab the owner filed it against. That is the whole workflow.
+    [Fact]
+    public async Task A_promoted_draft_keeps_the_product_it_was_filed_against()
+    {
+        _gh.Responses["label"] = "[]";                       // as this repository really is
+        _gh.Responses["issue"] = """
+        [{"number":114,"title":"throwaway","state":"OPEN","body":"","createdAt":"2026-12-02T12:00:00Z",
+          "closedAt":null,"labels":[]}]
+        """;
+        using var app = App();
+        var client = app.CreateClient();
+
+        var created = await client.PostAsJsonAsync("/api/drafts",
+            new { title = "search breaks", body = "", product = "songs", kind = "bug" });
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = draft.GetProperty("id").GetInt64();
+
+        // `gh issue create` prints the new issue's URL; the handler parses the number from it.
+        _gh.Responses["issue"] = "https://github.test/owner/repo/issues/114";
+        var promoted = await client.PostAsync($"/api/drafts/{id}/promote", null);
+        Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
+
+        _gh.Responses["issue"] = """
+        [{"number":114,"title":"search breaks","state":"OPEN","body":"","createdAt":"2026-12-02T12:00:00Z",
+          "closedAt":null,"labels":[]}]
+        """;
+        var journey = await client.GetFromJsonAsync<JsonElement>("/api/journey?product=songs");
+
+        var items = journey.GetProperty("items").EnumerateArray().ToList();
+        var item = Assert.Single(items, i => i.GetProperty("issueNumber").ValueKind != JsonValueKind.Null
+            && i.GetProperty("issueNumber").GetInt32() == 114);
+        Assert.Equal("issue", item.GetProperty("source").GetString());
+        Assert.Equal("songs", item.GetProperty("product").GetString());
+    }
+
+    // If the owner does create the labels, that is the GitHub-native answer and it wins over the
+    // draft's record of what they typed.
+    [Fact]
+    public async Task A_product_label_on_the_issue_decides_the_product()
+    {
+        _gh.Responses["issue"] = """
+        [{"number":200,"title":"labelled","state":"OPEN","body":"","createdAt":"2026-12-02T12:00:00Z",
+          "closedAt":null,"labels":[{"name":"type:bug"},{"name":"product:shortener"}]}]
+        """;
+        using var app = App();
+
+        var journey = await app.CreateClient()
+            .GetFromJsonAsync<JsonElement>("/api/journey?product=shortener");
+
+        var items = journey.GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(items, i => i.GetProperty("issueNumber").ValueKind != JsonValueKind.Null
+            && i.GetProperty("issueNumber").GetInt32() == 200);
+    }
 }
