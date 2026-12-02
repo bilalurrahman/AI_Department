@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [waitlist, songs]
+        product: [waitlist, songs, dashboard]
     defaults:
       run:
         working-directory: products/${{ matrix.product }}/frontend
@@ -137,9 +137,108 @@ jobs:
       - name: Unit tests (headless)
         run: npm test -- --watch=false
 
+  # `products/dashboard` is absent from `smoke` and `images` on purpose, not by oversight: it has
+  # no Dockerfile and no compose stack. Its job is reading the git working tree and calling `gh` as
+  # the owner, so containerising it would mean bind-mounting the repository and injecting a token —
+  # more attack surface for no gain (spec 008, "Why there is no container"). It is covered by
+  # `lint`, `dotnet` and `frontend`.
+  #
   # Container images for the local deployments (spec 005 for waitlist, spec 006 for songs). Build
   # only — there is no registry yet, so nothing is pushed; this exists so a broken Dockerfile fails
   # the PR. One matrix leg per product that ships a compose stack.
+  # Starts the real stack and drives a request through nginx to the API and the database. Until
+  # this existed nothing automated ever ran a compose stack: the `images` job builds images and
+  # type-checks YAML, so the whole deployment surface — compose ordering, the migration runner and
+  # the nginx routing contract from ADR 0005 — rested on someone running it by hand and saying so.
+  # Found by the gatekeeper review of #32.
+  #
+  # ADR 0007 makes the local stack the deployment target, which makes "deployed and verified" a
+  # Definition of Done line. This is what turns that from a human claim into a gate.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [waitlist, songs]
+    defaults:
+      run:
+        working-directory: products/${{ matrix.product }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write a throwaway .env
+        run: |
+          set -euo pipefail
+          # Generated per run and never printed. SQL Server wants upper, lower, digit and symbol.
+          {
+            echo "MSSQL_SA_PASSWORD=Ci-$(openssl rand -hex 12)!aA1"
+            echo "WEB_PORT=8099"
+          } > .env
+
+      - name: Start the stack
+        run: docker compose up -d --build
+
+      - name: Wait for the stack to answer
+        run: |
+          set -euo pipefail
+          # SQL Server starting plus migrations is the slow part. The api container cannot start
+          # until migrate exits 0, so a timeout here is a real failure, not impatience.
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8099/health; then
+              echo "up after about $((i * 5))s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "stack did not answer /health within 300s"
+          exit 1
+
+      - name: Smoke-test through nginx
+        run: |
+          set -euo pipefail
+          B=http://127.0.0.1:8099
+          code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+          expect() {
+            if [ "$2" = "$3" ]; then
+              echo "ok:   $1 -> $3"
+            else
+              echo "FAIL: $1 -> $3, wanted $2"
+              exit 1
+            fi
+          }
+
+          expect "GET /health" 200 "$(code $B/health)"
+          expect "GET / (SPA)" 200 "$(code $B/)"
+
+          # The nginx routing contract: an API prefix must reach the API, not the SPA fallback.
+          # With routing wrong these would answer 200 with index.html instead.
+          case "${{ matrix.product }}" in
+            songs)
+              expect "GET /favourites" 200 "$(code $B/favourites)"
+              # Proves the database and the migration, not merely that something answered.
+              curl -fsS "$B/favourites" | grep -q '"favourites"'
+              echo "ok:   /favourites returned its JSON shape"
+              ;;
+            waitlist)
+              # 404 from the API, not 200 from the SPA fallback. That distinction is the test.
+              expect "GET /waitlist/ZZZZZZZZ" 404 "$(code $B/waitlist/ZZZZZZZZ)"
+              # A write proves the schema was applied.
+              curl -fsS -X POST "$B/waitlist" -H 'Content-Type: application/json' -d '{"email":"ci-smoke@example.invalid"}' | grep -q '"position"'
+              echo "ok:   POST /waitlist stored a row"
+              ;;
+          esac
+
+      - name: Logs (on failure only)
+        if: failure()
+        run: docker compose logs --no-color --tail 80
+
+      - name: Tear down
+        if: always()
+        # -v drops the volume. This is a throwaway stack, and leaving it would leak the row the
+        # waitlist smoke test writes into anything that runs later on this runner.
+        run: docker compose down -v
+
   images:
     runs-on: ubuntu-latest
     strategy:

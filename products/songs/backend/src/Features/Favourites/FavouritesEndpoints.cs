@@ -82,8 +82,12 @@ public static class FavouritesEndpoints
                 req.Title!.Trim(),
                 req.Artist?.Trim() ?? string.Empty,
                 req.Album?.Trim() ?? string.Empty,
-                req.ArtworkUrl,
-                req.PreviewUrl);
+                // A client's URLs are untrusted exactly like a provider's. The search path has
+                // always filtered these; this path never did, so a favourite could be stored with
+                // `javascript:` in it and served back. The frontend filters again on render, but
+                // the API is the trust boundary for what gets persisted.
+                UntrustedUrl.HttpsOnly(req.ArtworkUrl),
+                UntrustedUrl.HttpsOnly(req.PreviewUrl));
 
             return Http.Json(Shape(store.Add(song)), StatusCodes.Status201Created);
         });

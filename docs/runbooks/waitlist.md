@@ -158,5 +158,7 @@ than guessing at the database.
 - A fault that the smoke test above would not have caught means the smoke test is missing a case —
   add it here.
 - A fault caused by something CI could have caught belongs in `evals/run.sh` as an invariant or in
-  the product's tests. No CI job currently starts this stack, which is a known gap.
+  the product's tests. The `smoke` job in `ci.yml` starts this stack on every PR and drives a
+  request through nginx — if a fault would have been caught by starting the stack, that job needs
+  the case, not just this runbook.
 - Anything that changes how the stack is operated gets an ADR.

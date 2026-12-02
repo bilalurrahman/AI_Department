@@ -27,7 +27,7 @@ infra/       Bicep (staging + production), stub
 # backend
 cd backend && dotnet restore && dotnet build && dotnet test
 # frontend
-cd frontend && npm ci && npm run lint && npm run build && npm test
+cd frontend && npm ci && npm run build && npm test
 # db
 ./db/apply-migrations.sh        # needs ConnectionStrings__Default
 ```

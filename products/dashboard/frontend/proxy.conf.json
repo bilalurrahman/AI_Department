@@ -1,0 +1,13 @@
+{
+  "_comment": "Dev-only. Keeps the browser on one origin so the app's relative URLs work the same in ng serve as from the built bundle. Start the backend with `dotnet run` from ../backend/src; it listens on 127.0.0.1:5090.",
+  "/api": {
+    "target": "http://127.0.0.1:5090",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/health": {
+    "target": "http://127.0.0.1:5090",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

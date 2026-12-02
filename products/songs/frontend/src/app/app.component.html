@@ -24,6 +24,13 @@
       <p class="error" role="alert">{{ searchError }}</p>
     }
 
+    <!--
+      Search runs as you type, so the results below change without the user doing anything a
+      screen reader would announce. This region states what happened. It is visually hidden
+      because the sighted UI already says the same thing in the button label and the list.
+    -->
+    <p class="sr-only" role="status" aria-live="polite">{{ searchStatus }}</p>
+
     @if (results.length) {
       <ul class="list results">
         @for (song of results; track song.providerTrackId) {
