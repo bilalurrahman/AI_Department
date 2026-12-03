@@ -52,6 +52,7 @@ app.MapProducts();
 app.MapJourney();
 app.MapDrafts();
 app.MapPipeline();
+app.MapRefresh();
 
 app.Run();
 

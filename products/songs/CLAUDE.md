@@ -38,7 +38,7 @@ Versions pinned in csproj/package.json.
   the slices only — endpoints call services directly. Converting it needs its own approved spec; do
   not half-convert it while building something else.
 - `backend/tests` — xUnit unit tests + `WebApplicationFactory` integration tests.
-- `frontend/` — Angular 19 standalone app (search, add, remove).
+- `frontend/` — Angular 20 standalone app (search, add, remove).
 - `db/migrations/` — forward-only SQL, applied by `db/apply-migrations.sh`. **The app never creates
   the schema.**
 - `docker-compose.yml` + the two Dockerfiles — the local stack (db, migrate, api, web). Only `web`

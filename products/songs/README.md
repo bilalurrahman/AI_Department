@@ -11,7 +11,7 @@ internet and keep a list of favourites.
 ## Stack
 
 .NET 8 (minimal API), iTunes Search API for song lookup (**no API key, no OAuth**), EF Core 8 over
-SQL Server (in-memory store when no connection string is set), Angular 19, GitHub Actions.
+SQL Server (in-memory store when no connection string is set), Angular 20, GitHub Actions.
 
 ## Build & test
 

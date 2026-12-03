@@ -5,7 +5,7 @@ to the backend (`products/songs/backend`) over same-origin relative URLs (`/song
 `/favourites`, `/favourites/{id}`). Built from approved spec
 [`docs/specs/006-favourite-songs.md`](../../../docs/specs/006-favourite-songs.md) — slice 3.
 
-Angular 19, standalone components, no routing and no state library: one screen, two lists.
+Angular 20, standalone components, no routing and no state library: one screen, two lists.
 
 ## Commands
 

@@ -268,6 +268,14 @@ export class DashboardService {
     return this.http.get<ProductPanel>(`/api/products/${encodeURIComponent(name)}`);
   }
 
+  /**
+   * Drops the server's cached GitHub snapshot, so the reads that follow it reach GitHub rather
+   * than a snapshot up to a minute old. Nothing is fetched here — this call only clears.
+   */
+  refresh(): Observable<{ invalidated: boolean }> {
+    return this.http.post<{ invalidated: boolean }>('/api/refresh', {});
+  }
+
   /** Runs the golden-task suite. Seconds, so only ever on a click. */
   runEvals(): Observable<EvalRun> {
     return this.http.post<EvalRun>('/api/evals/run', {});

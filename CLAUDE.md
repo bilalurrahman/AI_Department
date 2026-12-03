@@ -47,7 +47,7 @@ and those decisions exist. Install the plugin: `plugins/department/README.md`.
 - Build: `dotnet build` (backend), `npm run build` (frontend) — see template READMEs
 - Test: `dotnet test`, `npm test`
 - Lint: `dotnet format --verify-no-changes` (per csproj — the products have no `.sln`). **There is
-  no frontend linting.** Angular 19 ships no linter and none was added, so `npm run lint` is not a
+  no frontend linting.** Angular 20 ships no linter and none was added, so `npm run lint` is not a
   check in any frontend. Do not cite it until a linter is actually installed.
   *Corrected 2026-12-02: this line previously said no frontend had a `lint` script. Two did —
   `products/shortener/frontend` and the template — both `"lint": "ng lint"` with no

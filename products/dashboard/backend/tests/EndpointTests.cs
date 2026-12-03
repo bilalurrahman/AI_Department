@@ -108,6 +108,31 @@ public sealed class EndpointTests : IDisposable
         Assert.Contains("\"status\":\"ok\"", await response.Content.ReadAsStringAsync());
     }
 
+    // Spec 011. The dashboard re-reads itself every minute, and the snapshot is cached for exactly
+    // that long — so the Refresh button has to be able to drop the cache, or a click inside the
+    // minute re-renders the same numbers and looks broken.
+    [Fact]
+    public async Task Refresh_drops_the_cached_snapshot_so_the_next_read_asks_gh_again()
+    {
+        using var client = App().CreateClient();
+
+        await client.GetAsync("/api/journey");
+        var afterFirst = _gh.Calls.Count;
+        Assert.True(afterFirst > 0);
+
+        // Second read inside the TTL: served from cache, no new process.
+        await client.GetAsync("/api/journey");
+        Assert.Equal(afterFirst, _gh.Calls.Count);
+
+        var refresh = await client.PostAsync("/api/refresh", null);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        // It clears, it does not fetch: the reads that follow the click do the work.
+        Assert.Equal(afterFirst, _gh.Calls.Count);
+
+        await client.GetAsync("/api/journey");
+        Assert.True(_gh.Calls.Count > afterFirst);
+    }
+
     [Fact]
     public async Task Lists_every_product_on_disk_with_what_it_has()
     {

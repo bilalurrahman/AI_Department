@@ -13,7 +13,7 @@ here ships to anyone outside the department.
 
 ## Stack
 
-.NET 8 (Serilog only), Angular 19, the `gh` CLI, SQLite via `Microsoft.Data.Sqlite`. No EF Core,
+.NET 8 (Serilog only), Angular 20, the `gh` CLI, SQLite via `Microsoft.Data.Sqlite`. No EF Core,
 no MediatR.
 
 The SQLite file holds **drafts only** — requests written down locally and not yet on GitHub (slice
@@ -49,7 +49,7 @@ Versions pinned in csproj/package.json.
   does not extend to any product.
 - `backend/tests` — xUnit unit tests plus `WebApplicationFactory` integration tests over a fake
   `gh` and a temporary repository root.
-- `frontend/` — Angular 19 standalone app, one component plus one service.
+- `frontend/` — Angular 20 standalone app, one component plus one service.
 
 ## Hard rules for this product
 
