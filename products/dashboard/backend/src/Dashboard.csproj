@@ -24,7 +24,7 @@
     <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
     <!-- Drafts only: one table, four statements. Plain ADO rather than EF Core, which would add
          a context and a migration story for a file one person writes to. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
   </ItemGroup>
 
 </Project>
