@@ -1,36 +1,86 @@
+// Colour is declared once here as custom properties and redefined once for dark mode below.
+// No rule in this file hard-codes a colour: that is what stops the dark theme drifting out of
+// step with the light one as rules are added (spec 010).
 :host {
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --text: #15172b;
+  // #777 on white is 4.6:1; this is 5.9:1, and its dark-mode counterpart was picked the same way.
+  --muted: #5b5f77;
+  --border: #e4e6f0;
+  --accent: #4338ca;
+  --accent-hover: #3730a3;
+  --on-accent: #ffffff;
+  --ghost-bg: #eef0fb;
+  --ghost-text: #3730a3;
+  --danger: #b00020;
+  --danger-bg: #fdeced;
+  --art-bg: #eef0fb;
+  --art-glyph: #8f96bd;
+  --ring: #4338ca;
+  --shadow: 0 1px 2px rgb(21 23 43 / 6%), 0 8px 24px -12px rgb(21 23 43 / 18%);
+  --art-size: 3.5rem;
+
   display: block;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  color: #1a1a2e;
-  background: #f5f6fb;
   min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  // Kerning and ligatures off by default in some engines; this is the one "modern type" lever
+  // that costs nothing.
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --bg: #101119;
+    --surface: #1a1c27;
+    --text: #e9eaf2;
+    // 7.1:1 on --surface.
+    --muted: #a3a8c0;
+    --border: #2b2e3f;
+    --accent: #8b87ff;
+    --accent-hover: #a29fff;
+    --on-accent: #15172b;
+    --ghost-bg: #262a3d;
+    --ghost-text: #c3c0ff;
+    --danger: #ff9aa2;
+    --danger-bg: #3b2028;
+    --art-bg: #262a3d;
+    --art-glyph: #6f76a0;
+    --ring: #a29fff;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px -12px rgb(0 0 0 / 60%);
+  }
 }
 
 .wrap {
-  max-width: 38rem;
+  max-width: 40rem;
   margin: 0 auto;
-  padding: 2.5rem 1rem;
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem;
 }
 
 h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.75rem;
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  letter-spacing: -0.02em;
 }
 
 h2 {
   margin: 0 0 0.75rem;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
 }
 
 .sub {
-  margin: 0 0 1.5rem;
-  color: #555;
+  margin: 0 0 1.75rem;
+  color: var(--muted);
 }
 
 .card {
-  background: #fff;
-  border: 1px solid #e3e5ef;
-  border-radius: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow);
   padding: 1.25rem;
   margin-bottom: 1.25rem;
 }
@@ -39,48 +89,124 @@ label {
   display: block;
   font-size: 0.85rem;
   font-weight: 600;
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.4rem;
 }
 
+// Wraps rather than crushing the button: at 375px the input keeps a usable width and Search
+// drops to its own line.
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.field {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
 }
 
 input {
   flex: 1;
   min-width: 0;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #c8cbe0;
-  border-radius: 0.5rem;
+  min-height: 2.75rem;
+  // Room for the clear button, which sits over the right-hand end of the field.
+  padding: 0.6rem 2.5rem 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
   font-size: 1rem;
+
+  // The native search affordances are unstyleable and inconsistent across engines; type="search"
+  // is kept only for the mobile keyboard's Search key.
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    appearance: none;
+  }
+
+  &::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
 }
 
 button {
-  padding: 0.55rem 1.1rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: #4338ca;
-  color: #fff;
+  min-height: 2.75rem; // 44px: the minimum comfortable touch target.
+  padding: 0.6rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
   font-size: 0.95rem;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 120ms ease, opacity 120ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 button.ghost {
-  background: #eef0fb;
-  color: #4338ca;
-  font-weight: 600;
+  background: var(--ghost-bg);
+  color: var(--ghost-text);
+
+  &:hover:not(:disabled) {
+    border-color: var(--ghost-text);
+    background: var(--ghost-bg);
+  }
 }
 
 button.ghost.danger {
-  background: #fdeced;
-  color: #b00020;
+  background: var(--danger-bg);
+  color: var(--danger);
+
+  &:hover:not(:disabled) {
+    border-color: var(--danger);
+  }
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
+}
+
+// The clear button overlaps the input, so it cannot have a background of its own to ring against.
+// `outline-offset` puts the ring outside the glyph, on the input's surface, where it is visible.
+button.clear {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  min-height: 2rem;
+  width: 2rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+
+  &:hover:not(:disabled) {
+    background: var(--ghost-bg);
+    color: var(--text);
+  }
+}
+
+// One rule for every interactive element. `:focus-visible`, not `:focus`, so a mouse click does
+// not draw a ring. The offset is what keeps it visible on the accent button, whose background is
+// the ring colour.
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .list {
@@ -93,23 +219,23 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid #eef0f5;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border);
 }
 
 .art {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
-  border-radius: 0.4rem;
+  width: var(--art-size);
+  height: var(--art-size);
+  flex: 0 0 var(--art-size);
+  border-radius: 0.5rem;
   object-fit: cover;
-  background: #eef0fb;
+  background: var(--art-bg);
 }
 
 .art.placeholder {
   display: grid;
   place-items: center;
-  color: #9aa0c0;
+  color: var(--art-glyph);
   font-size: 1.5rem;
 }
 
@@ -129,7 +255,7 @@ button:disabled {
 }
 
 .muted {
-  color: #777;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -144,7 +270,22 @@ button.more {
 
 .error {
   margin-top: 0.75rem;
-  color: #b00020;
+  color: var(--danger);
+}
+
+// Artwork is the first thing to give up space on a narrow screen; the img keeps its 56
+// width/height attributes so the row's height is still reserved before the image loads.
+@media (max-width: 24rem) {
+  :host {
+    --art-size: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 // Visible to screen readers only. Not `display: none` and not `visibility: hidden` — both remove

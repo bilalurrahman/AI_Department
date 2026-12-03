@@ -157,6 +157,23 @@ export class AppComponent implements OnInit {
   }
 
   /**
+   * Empties the search box. The results are not cleared here: pushing '' through the pipeline
+   * hits its `cleared` branch, which already resets `results` and `searched` and — being inside
+   * the switchMap — cancels a search still in flight. Duplicating that here would put the same
+   * state logic in two places and would not cancel anything.
+   *
+   * It goes through `submitted`, not `typed`, because `typed` is debounced: a clear that leaves
+   * stale results on screen for 300ms reads as a broken button. `forced: true` also means the
+   * de-duplication cannot swallow it when the box was already empty by some other route.
+   */
+  clear(input?: HTMLInputElement): void {
+    this.term = '';
+    this.searchError = null;
+    this.submitted.next('');
+    input?.focus();
+  }
+
+  /**
    * Artwork comes from a third party, so it is data and not to be trusted: only an absolute HTTPS
    * URL is ever put in an `img src`. The backend already filters search results this way; a
    * favourite stored by some earlier client could still carry anything, so check here too.

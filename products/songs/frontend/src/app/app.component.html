@@ -12,10 +12,21 @@
     <form (ngSubmit)="search()">
       <label for="term">Song or artist</label>
       <div class="row">
-        <!-- Searches as you type, debounced; the button below runs the search immediately. -->
-        <input id="term" name="term" type="search" [(ngModel)]="term"
-               (ngModelChange)="onTermChange($event)"
-               placeholder="bohemian rhapsody" autocomplete="off" />
+        <div class="field">
+          <!-- Searches as you type, debounced; the button below runs the search immediately. -->
+          <input id="term" #termInput name="term" type="search" [(ngModel)]="term"
+                 (ngModelChange)="onTermChange($event)"
+                 placeholder="bohemian rhapsody" autocomplete="off" />
+          <!--
+            Shown only when there is something to clear. It routes through onTermChange('') rather
+            than resetting results here, so the search pipeline's own 'cleared' branch does the
+            work and a request in flight is cancelled with it.
+          -->
+          @if (term) {
+            <button type="button" class="clear" aria-label="Clear search"
+                    (click)="clear(termInput)">&#215;</button>
+          }
+        </div>
         <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search' }}</button>
       </div>
     </form>
