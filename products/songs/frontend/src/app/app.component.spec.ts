@@ -333,4 +333,37 @@ describe('AppComponent', () => {
     expect(el.textContent).toContain('<img src=x onerror="alert(1)">Nasty');
     expect(el.querySelectorAll('img').length).toBe(1); // only the artwork
   });
+
+  // --- clearing the search (spec 010) ---------------------------------------------------------
+
+  it('clears the search without disturbing the favourites list', () => {
+    const fixture = start([fav(1, 't1', 'Bohemian Rhapsody')]);
+    const c = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    c.term = 'queen';
+    c.search();
+    searchRequest().flush({ results: [song('9', 'Under Pressure')] });
+    fixture.detectChanges();
+    expect(c.results.length).toBe(1);
+
+    const clear = el.querySelector<HTMLButtonElement>('button.clear');
+    expect(clear).not.toBeNull();
+    clear!.click();
+    fixture.detectChanges();
+
+    // The results go, via the pipeline's `cleared` branch; the favourites are untouched.
+    expect(c.term).toBe('');
+    expect(c.results).toEqual([]);
+    expect(c.searched).toBeFalse();
+    expect(c.favourites.length).toBe(1);
+    expect(el.textContent).toContain('Bohemian Rhapsody');
+    expect(el.textContent).not.toContain('Under Pressure');
+    // No request: clearing is not a search.
+  });
+
+  it('shows no clear button while the search box is empty', () => {
+    const fixture = start();
+    expect((fixture.nativeElement as HTMLElement).querySelector('button.clear')).toBeNull();
+  });
 });
