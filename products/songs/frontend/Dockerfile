@@ -5,7 +5,7 @@
 # browser stays on one origin and the app's relative URLs work with no CORS config. This is the
 # production twin of proxy.conf.json, which does the same job under ng serve. See ADR 0005.
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /src
 
 # Install from the lockfile first so the layer caches until dependencies change.

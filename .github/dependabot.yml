@@ -24,11 +24,15 @@ updates:
       all:
         patterns: ["*"]
     ignore:
-      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
-      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
-      # someone to merge a migration by clicking a green tick, and buries the patch updates that
-      # actually matter. Patches and minors inside the pinned major still come through, which is
-      # where security fixes live.
+      # A major bump here is not a dependency update — it is a framework migration that needs its
+      # own spec. Opening it as a PR invites someone to merge a migration by clicking a green
+      # tick, and buries the patch updates that actually matter. Patches and minors inside the
+      # pinned major still come through, which is where security fixes live.
+      #
+      # ADR 0002 chooses the stack (.NET, SQL Server, Angular, containers) and names no versions,
+      # so the major versions in force are the ones in the csproj and package.json files and
+      # nothing else. This comment used to claim ADR 0002 pinned ".NET 8, Angular 19"; it does
+      # not, and the claim survived three copies of itself. Corrected by spec 009.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
@@ -47,13 +51,27 @@ updates:
       all:
         patterns: ["*"]
     ignore:
-      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
-      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
-      # someone to merge a migration by clicking a green tick, and buries the patch updates that
-      # actually matter. Patches and minors inside the pinned major still come through, which is
-      # where security fixes live.
+      # A major bump here is not a dependency update — it is a framework migration that needs its
+      # own spec. Opening it as a PR invites someone to merge a migration by clicking a green
+      # tick, and buries the patch updates that actually matter. Patches and minors inside the
+      # pinned major still come through, which is where security fixes live.
+      #
+      # ADR 0002 chooses the stack (.NET, SQL Server, Angular, containers) and names no versions,
+      # so the major versions in force are the ones in the csproj and package.json files and
+      # nothing else. This comment used to claim ADR 0002 pinned ".NET 8, Angular 19"; it does
+      # not, and the claim survived three copies of itself. Corrected by spec 009.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # zone.js is held BY VERSION RANGE, not by update-type, and that distinction is the whole
+      # point. For a 0.x release semver calls the leading zero the major, so 0.15 -> 0.16 is a
+      # *minor* and the rule above waves it straight through — which is exactly how Dependabot
+      # #93 arrived carrying a zone.js bump that Angular 20 cannot take (@angular/core@20 peers
+      # `zone.js: ~0.15.0`; 21 is the first to allow ~0.16.0).
+      #
+      # Do not "simplify" this into an update-types entry. It would stop catching anything.
+      # Remove it when an approved spec takes this repository to Angular 21, and not before.
+      - dependency-name: "zone.js"
+        versions: [">=0.16.0"]
 
   # The workflows themselves. Action versions are pinned by tag, so this is how they get bumped.
   - package-ecosystem: github-actions
@@ -82,10 +100,14 @@ updates:
       all:
         patterns: ["*"]
     ignore:
-      # Majors are pinned by ADR 0002 (.NET 8, Angular 19). A major bump here is not a dependency
-      # update — it is a framework migration that needs its own spec. Opening it as a PR invites
-      # someone to merge a migration by clicking a green tick, and buries the patch updates that
-      # actually matter. Patches and minors inside the pinned major still come through, which is
-      # where security fixes live.
+      # A major bump here is not a dependency update — it is a framework migration that needs its
+      # own spec. Opening it as a PR invites someone to merge a migration by clicking a green
+      # tick, and buries the patch updates that actually matter. Patches and minors inside the
+      # pinned major still come through, which is where security fixes live.
+      #
+      # ADR 0002 chooses the stack (.NET, SQL Server, Angular, containers) and names no versions,
+      # so the major versions in force are the ones in the csproj and package.json files and
+      # nothing else. This comment used to claim ADR 0002 pinned ".NET 8, Angular 19"; it does
+      # not, and the claim survived three copies of itself. Corrected by spec 009.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
