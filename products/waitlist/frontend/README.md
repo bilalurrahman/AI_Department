@@ -5,7 +5,7 @@ see your position and referral code, and check status by code. Talks to the back
 (`products/waitlist/backend`) over same-origin relative URLs (`/waitlist`, `/waitlist/{code}`,
 `/waitlist/stats`).
 
-Angular 19, standalone components. The feature is gated server-side by the `Waitlist` flag; when it
+Angular 20, standalone components. The feature is gated server-side by the `Waitlist` flag; when it
 is off every endpoint returns 404 and the UI surfaces a friendly error.
 
 ## Commands

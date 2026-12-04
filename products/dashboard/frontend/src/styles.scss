@@ -486,8 +486,22 @@ app-root {
 }
 .bar h1 .scoped { color: var(--faint); font-size: 0.8125rem; font-weight: 400; }
 
-.refresh {
+// The auto margin lives here now that the button shares the right edge with the timestamp;
+// leaving it on .refresh would push the button away from its own label.
+.bar-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bar-actions .updated {
+  color: var(--faint);
+  font-size: 0.75rem;
+  // Digits of changing width would make the whole row twitch once a second.
+  font-variant-numeric: tabular-nums;
+}
+
+.refresh {
   border: 1px solid var(--line);
   background: var(--surface);
   color: inherit;

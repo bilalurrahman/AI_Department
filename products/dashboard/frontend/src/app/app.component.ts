@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { filter, interval } from 'rxjs';
 import {
   DashboardService,
   DepartmentState,
@@ -23,6 +25,15 @@ import {
  * but unreadable once there is more than a handful of each.
  */
 export type ViewName = 'work' | 'pipeline' | 'releases' | 'department';
+
+/**
+ * How often the page re-reads itself. 60s because that is the server's GitHub cache TTL
+ * (`GitHubReader.Ttl`): polling faster would re-serve the same cached snapshot, so the screen
+ * would not update any sooner while each tick still cost three `gh` process spawns once the
+ * cache expired. One minute is this view's honest resolution, which is why `lastUpdated` is on
+ * screen rather than implied.
+ */
+export const REFRESH_MS = 60_000;
 
 @Component({
   selector: 'app-root',
@@ -59,6 +70,18 @@ export class AppComponent {
   readonly loadError = signal<string | null>(null);
   readonly loading = signal(true);
 
+  /**
+   * When the last read landed — not when it was asked for. Null until the first one lands, so the
+   * header says nothing rather than claiming a time it does not have.
+   */
+  readonly lastUpdated = signal<Date | null>(null);
+
+  /**
+   * A read is in flight. Separate from `loading`, which is the full-page state a timer tick
+   * deliberately does not raise: without this a slow `gh` would let ticks pile up on each other.
+   */
+  private readonly fetching = signal(false);
+
   // ---- the add-item form -----------------------------------------------------------------
   readonly formOpen = signal(false);
   readonly formTitle = signal('');
@@ -74,10 +97,36 @@ export class AppComponent {
 
   constructor() {
     this.load();
+
+    // Quiet ticks, so the panels never blank and the form, the expanded row and `promoteNote`
+    // survive. `interval` rather than `setInterval` so the subscription dies with the component.
+    interval(REFRESH_MS)
+      .pipe(
+        filter(() => this.canTick()),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.load({ quiet: true }));
   }
 
-  load(): void {
-    this.loading.set(true);
+  /**
+   * Whether a timer tick may fetch. Hidden tab: each tick spawns three `gh` processes server-side,
+   * and a dashboard forgotten in a background tab must not do that all afternoon. A write in
+   * flight: promote, delete and submit all reload when they finish, so a tick would only race
+   * their own `load()`.
+   */
+  private canTick(): boolean {
+    return (
+      document.visibilityState === 'visible' &&
+      !this.fetching() &&
+      !this.saving() &&
+      this.busyDraft() === null
+    );
+  }
+
+  /** Re-reads everything. `quiet` is a timer tick: no full-page loading state. */
+  load(options: { quiet?: boolean } = {}): void {
+    this.fetching.set(true);
+    if (!options.quiet) this.loading.set(true);
     this.loadError.set(null);
 
     // Three independent reads. A failure in one must not blank the other two, so each sets its
@@ -100,15 +149,39 @@ export class AppComponent {
       next: (v) => this.notes.set(v),
       error: (e) => this.loadError.set(this.describe(e)),
     });
+    // Last of the five to land, so this is where "updated" is stamped and the in-flight flag
+    // cleared. A failure leaves the panels holding the data they had: an error is shown, nothing
+    // is emptied, and the stamp is left at the last read that actually succeeded.
     this.api.journey().subscribe({
       next: (v) => {
         this.journey.set(v);
+        this.lastUpdated.set(new Date());
         this.loading.set(false);
+        this.fetching.set(false);
       },
       error: (e) => {
         this.loadError.set(this.describe(e));
         this.loading.set(false);
+        this.fetching.set(false);
       },
+    });
+  }
+
+  /**
+   * The Refresh button. Clears the server's cached GitHub snapshot first, so a click always asks
+   * GitHub — without it a refresh inside the cache's minute would re-render the same numbers,
+   * which is the complaint this is answering. It shows the loading state on purpose: a button
+   * that looks inert for two seconds reads as broken.
+   *
+   * The reads run even if the invalidate call fails: stale-but-shown beats a button that does
+   * nothing because a cache could not be cleared.
+   */
+  refresh(): void {
+    if (this.fetching()) return;
+    this.fetching.set(true);
+    this.api.refresh().subscribe({
+      next: () => this.load(),
+      error: () => this.load(),
     });
   }
 
