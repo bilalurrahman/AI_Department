@@ -2,7 +2,7 @@
 
 Status: Approved
 Owner: bilal   Product: dashboard   Date: 2026-12-03
-Ticket: #121 (https://github.com/bilalurrahman/AI_Department/issues/121)
+Ticket: #121 (<https://github.com/bilalurrahman/AI_Department/issues/121>)
 
 ## Problem
 
