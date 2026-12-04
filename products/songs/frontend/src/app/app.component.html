@@ -2,110 +2,173 @@
   Every provider string below is bound as text ({{ }}), never innerHTML, and artwork goes through
   artwork() so only absolute HTTPS URLs reach an img src. That is this product's XSS boundary
   (products/songs/CLAUDE.md).
+
+  No audio anywhere: there is no <audio> element and `previewUrl` is never read here. It is carried
+  by the service because the API sends it and add() forwards it, and that is the only place it
+  exists (spec 012, requirement 7). A play control that plays nothing is worse than none.
+
+  The one <img> on the page is a row's artwork. Nothing decorative is an image — the brand, the
+  artwork fallback and the row controls are all text glyphs — because a second <img> would weaken
+  the artwork() boundary test, which asserts the page has exactly one.
 -->
-<main class="wrap">
-  <h1>Favourite songs</h1>
-  <p class="sub">Search the internet for a song, then keep it in your list.</p>
-
-  <!-- Search -->
-  <section class="card">
-    <form (ngSubmit)="search()">
-      <label for="term">Song or artist</label>
-      <div class="row">
-        <div class="field">
-          <!-- Searches as you type, debounced; the button below runs the search immediately. -->
-          <input id="term" #termInput name="term" type="search" [(ngModel)]="term"
-                 (ngModelChange)="onTermChange($event)"
-                 placeholder="bohemian rhapsody" autocomplete="off" />
-          <!--
-            Shown only when there is something to clear. It routes through onTermChange('') rather
-            than resetting results here, so the search pipeline's own 'cleared' branch does the
-            work and a request in flight is cancelled with it.
-          -->
-          @if (term) {
-            <button type="button" class="clear" aria-label="Clear search"
-                    (click)="clear(termInput)">&#215;</button>
-          }
-        </div>
-        <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search' }}</button>
-      </div>
-    </form>
-
-    @if (searchError) {
-      <p class="error" role="alert">{{ searchError }}</p>
-    }
+<div class="shell">
+  <!--
+    A column on a desktop and a bar on a phone: the same markup in both, reflowed by one
+    flex-direction. Not a drawer and not a hamburger — those need open/closed state, and state
+    needs tests this is not worth (spec 012, non-goals).
+  -->
+  <aside class="sidebar">
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true">♪</span> Songs</h1>
 
     <!--
-      Search runs as you type, so the results below change without the user doing anything a
-      screen reader would announce. This region states what happened. It is visually hidden
-      because the sighted UI already says the same thing in the button label and the list.
+      In-page anchors, not view switching. The two sections stack in one scrolling pane the way a
+      music app's home stacks shelves, so a link is a jump rather than a state change: nothing to
+      wire, nothing to test, and it works for a screen reader as a named landmark jump.
     -->
-    <p class="sr-only" role="status" aria-live="polite">{{ searchStatus }}</p>
+    <nav class="nav" aria-label="Sections">
+      <a href="#search">Search</a>
+      <a href="#library">Your Library</a>
+    </nav>
 
-    @if (results.length) {
-      <ul class="list results">
-        @for (song of results; track song.providerTrackId) {
-          <li>
-            @if (artwork(song.artworkUrl); as art) {
-              <img class="art" [src]="art" [alt]="''" width="56" height="56" />
-            } @else {
-              <span class="art placeholder" aria-hidden="true">♪</span>
+    <p class="saved-count">
+      <!-- The count is in the sidebar and again in the library header. Both read the same array. -->
+      {{ favourites.length }} saved
+    </p>
+  </aside>
+
+  <main class="pane">
+    <!-- Sticky: the search field is the primary control, so it does not scroll away. -->
+    <div class="topbar">
+      <form (ngSubmit)="search()">
+        <label class="sr-only" for="term">Song or artist</label>
+        <div class="row">
+          <div class="field">
+            <span class="field-mark" aria-hidden="true">⌕</span>
+            <!-- Searches as you type, debounced; the button below runs the search immediately. -->
+            <input id="term" #termInput name="term" type="search" [(ngModel)]="term"
+                   (ngModelChange)="onTermChange($event)"
+                   placeholder="What do you want to listen to?" autocomplete="off" />
+            <!--
+              Shown only when there is something to clear. It routes through the component's
+              clear(), which pushes '' through the search pipeline's own 'cleared' branch rather
+              than resetting results here, so a request in flight is cancelled with it.
+            -->
+            @if (term) {
+              <button type="button" class="clear" aria-label="Clear search"
+                      (click)="clear(termInput)">&#215;</button>
             }
-            <span class="meta">
-              <strong>{{ song.title }}</strong>
-              <span class="muted">{{ song.artist }}@if (song.album) { · {{ song.album }} }</span>
-            </span>
-            <button type="button" class="ghost" (click)="add(song)"
-                    [disabled]="adding.has(song.providerTrackId)">
-              {{ adding.has(song.providerTrackId) ? 'Adding…' : isFavourite(song.providerTrackId) ? 'Added ✓' : 'Add' }}
-            </button>
-          </li>
-        }
-      </ul>
-    } @else if (searched && !searching && !searchError) {
-      <p class="muted empty">No songs matched that search.</p>
-    }
-  </section>
+          </div>
+          <button type="submit" class="primary" [disabled]="searching">
+            {{ searching ? 'Searching…' : 'Search' }}
+          </button>
+        </div>
+      </form>
+    </div>
 
-  <!-- Favourites -->
-  <section class="card">
-    <h2>Your favourites</h2>
+    <!-- Search ------------------------------------------------------------------>
+    <section id="search" class="shelf">
+      <h2 class="sr-only">Search results</h2>
 
-    @if (favouritesError) {
-      <p class="error" role="alert">{{ favouritesError }}</p>
-    }
-
-    @if (loadingFavourites) {
-      <p class="muted">Loading…</p>
-    } @else if (favourites.length) {
-      <ul class="list">
-        @for (fav of favourites; track fav.id) {
-          <li>
-            @if (artwork(fav.artworkUrl); as art) {
-              <img class="art" [src]="art" [alt]="''" width="56" height="56" />
-            } @else {
-              <span class="art placeholder" aria-hidden="true">♪</span>
-            }
-            <span class="meta">
-              <strong>{{ fav.title }}</strong>
-              <span class="muted">{{ fav.artist }}@if (fav.album) { · {{ fav.album }} }</span>
-            </span>
-            <button type="button" class="ghost danger" (click)="remove(fav)"
-                    [disabled]="removing.has(fav.id)"
-                    [attr.aria-label]="'Remove ' + fav.title">
-              {{ removing.has(fav.id) ? 'Removing…' : 'Remove' }}
-            </button>
-          </li>
-        }
-      </ul>
-
-      @if (nextCursor) {
-        <button type="button" class="ghost more" (click)="loadMore()" [disabled]="loadingMore">
-          {{ loadingMore ? 'Loading…' : 'Load more' }}
-        </button>
+      @if (searchError) {
+        <p class="error" role="alert">{{ searchError }}</p>
       }
-    } @else {
-      <p class="muted empty">Nothing yet — search above and add a song.</p>
-    }
-  </section>
-</main>
+
+      <!--
+        Search runs as you type, so the results below change without the user doing anything a
+        screen reader would announce. This region states what happened. It is visually hidden
+        because the sighted UI already says the same thing in the button label and the list.
+      -->
+      <p class="sr-only" role="status" aria-live="polite">{{ searchStatus }}</p>
+
+      @if (results.length) {
+        <ul class="list results">
+          @for (song of results; track song.providerTrackId) {
+            <li>
+              @if (artwork(song.artworkUrl); as art) {
+                <img class="art" [src]="art" [alt]="''" width="56" height="56" />
+              } @else {
+                <span class="art placeholder" aria-hidden="true">♪</span>
+              }
+              <span class="meta">
+                <strong>{{ song.title }}</strong>
+                <span class="muted">{{ song.artist }}@if (song.album) { · {{ song.album }} }</span>
+              </span>
+              <!--
+                Round and revealed on hover — but the SCSS reveals it on :focus-within too, and
+                keeps it permanently visible where the device reports no hover. A control reachable
+                only with a mouse would undo spec 010. The glyph is decoration; aria-label carries
+                the state, because "+" says nothing out loud.
+              -->
+              <button type="button" class="pill" (click)="add(song)"
+                      [disabled]="adding.has(song.providerTrackId)"
+                      [attr.aria-label]="
+                        adding.has(song.providerTrackId) ? 'Adding ' + song.title
+                        : isFavourite(song.providerTrackId) ? song.title + ' is in your library'
+                        : 'Add ' + song.title">
+                <span aria-hidden="true">{{
+                  adding.has(song.providerTrackId) ? '…'
+                  : isFavourite(song.providerTrackId) ? '✓' : '+'
+                }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else if (searched && !searching && !searchError) {
+        <p class="muted empty">No songs matched that search.</p>
+      }
+    </section>
+
+    <!-- Favourites -------------------------------------------------------------->
+    <section id="library" class="shelf">
+      <!-- The one piece of decoration that carries information: it states the count. -->
+      <header class="hero">
+        <span class="hero-art" aria-hidden="true">♥</span>
+        <span class="hero-text">
+          <span class="eyebrow">Saved</span>
+          <h2>Your Library</h2>
+          <span class="muted">
+            {{ favourites.length }} {{ favourites.length === 1 ? 'song' : 'songs' }}
+          </span>
+        </span>
+      </header>
+
+      @if (favouritesError) {
+        <p class="error" role="alert">{{ favouritesError }}</p>
+      }
+
+      @if (loadingFavourites) {
+        <p class="muted">Loading…</p>
+      } @else if (favourites.length) {
+        <ul class="list">
+          @for (fav of favourites; track fav.id) {
+            <li>
+              @if (artwork(fav.artworkUrl); as art) {
+                <img class="art" [src]="art" [alt]="''" width="56" height="56" />
+              } @else {
+                <span class="art placeholder" aria-hidden="true">♪</span>
+              }
+              <span class="meta">
+                <strong>{{ fav.title }}</strong>
+                <span class="muted">{{ fav.artist }}@if (fav.album) { · {{ fav.album }} }</span>
+              </span>
+              <button type="button" class="pill danger" (click)="remove(fav)"
+                      [disabled]="removing.has(fav.id)"
+                      [attr.aria-label]="
+                        removing.has(fav.id) ? 'Removing ' + fav.title : 'Remove ' + fav.title">
+                <span aria-hidden="true">{{ removing.has(fav.id) ? '…' : '×' }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (nextCursor) {
+          <button type="button" class="more" (click)="loadMore()" [disabled]="loadingMore">
+            {{ loadingMore ? 'Loading…' : 'Load more' }}
+          </button>
+        }
+      } @else {
+        <p class="muted empty">Nothing yet — search above and add a song.</p>
+      }
+    </section>
+  </main>
+</div>
