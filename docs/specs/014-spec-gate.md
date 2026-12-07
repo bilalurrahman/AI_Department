@@ -2,7 +2,9 @@
 
 Status: Draft
 Owner: bilalurrahman   Product: department   Date: 2026-12-07
-Ticket: none (direct owner request, 2026-12-07: "I want proper SDD approach to be implemented")
+Ticket: none (direct owner request, 2026-12-07: "I want proper SDD approach to be implemented",
+and "every new implementation goes through this cycle — products or the software factory / AI
+department")
 
 ## Problem
 
@@ -22,6 +24,13 @@ What it costs, from this week:
 
 The failure mode is not an agent going rogue. It is an agent being confidently wrong and every
 downstream step accepting its word, which is exactly what a gate is for.
+
+**And the department has been exempting itself.** The pipeline, the workflows, the hooks, the
+subagent prompts and the plugin were all built without a spec in `docs/specs` naming the change —
+the two exceptions are the dashboard (spec 008) and this spec. That is the wrong way round: a
+change to the factory affects every product built in it afterwards. The owner's instruction is that
+one cycle covers both, so the gate's scope is **everything that is not documentation**, not just
+product code.
 
 ## Goal and success measure
 
@@ -46,13 +55,24 @@ stated.
 4. **A change the owner decides needs no spec.** The owner applies the `spec-exempt` label. The job
    passes and prints that it was exempted by a label, so the exemption is visible in the run rather
    than invisible in a missing check.
+5. **A change to the factory itself.** A pull request rewrites a subagent's prompt in
+   `plugins/department/agents/`, or adds a CI job, or edits a safety hook in `scripts/hooks/`. It
+   needs an approved spec exactly as a product change does — a change to how the department builds
+   software outlives any one feature built with it.
 
 ## Requirements
 
 1. A `spec-gate` job on every pull request, in `.github/workflows/ci.yml` beside the existing jobs.
-2. **It applies when the pull request changes `products/**`, `plugins/**`, `templates/**` or
-   `evals/**`.** Any other pull request passes with a stated reason. Deciding by changed paths, not
-   by title or label, is what makes it unavoidable.
+2. **A spec is required for every pull request except a documentation-only one.** The rule is
+   stated as an exemption, not as a list of covered paths, because a covered-paths list is a list
+   somebody forgets to extend: a new top-level directory would be ungated by default, and the
+   factory's own files — `.github/workflows/**`, `scripts/hooks/**`, `plugins/department/**`,
+   `.claude-plugin/**` — are precisely the ones that were never gated. Exempt: a pull request whose
+   every changed path is under `docs/` or is `README.md`. Everything else needs a spec, product code
+   and factory alike. **Root `CLAUDE.md` is in scope**: it is the standing instruction set every
+   agent loads, so a change to it is a governance change, and it is the first file an agent that
+   wanted fewer rules would edit. Deciding by changed paths, not by title or label, is what makes
+   this unavoidable.
 3. **The spec reference has exactly one source: a `Spec: docs/specs/NNN-<slug>.md` line in the pull
    request body.** One source, so two cannot disagree. The pull-request template's
    "Spec approved and linked" checkbox is **removed** in the same change — a checkbox beside a real
@@ -96,8 +116,12 @@ Risks); any check that calls a model.
   job runs, then it still fails, because the status is read from the base branch.
 - Given a pull request naming a spec that is `Approved` on the base branch, when the job runs, then
   it passes and prints the spec path and status.
-- Given a pull request that changes only files outside the four code paths, when the job runs, then
-  it passes and prints that no code path was touched.
+- Given a pull request whose every changed path is under `docs/` or is `README.md`, when the job
+  runs, then it passes and prints that the change is documentation-only.
+- Given a pull request that changes `.github/workflows/ci.yml`, `scripts/hooks/scan-secrets.sh`,
+  `plugins/department/agents/builder.md` or root `CLAUDE.md` — alone or alongside documentation —
+  when its body names no approved spec, then the job fails. The factory is not exempt from the
+  cycle it enforces.
 - Given a pull request body containing `Spec: ../../etc/passwd` or `Spec: docs/specs/../../x.md`,
   when the job runs, then the path is rejected as not matching the pattern and the job fails as
   "no spec named" — it never reads the path.
@@ -146,6 +170,18 @@ Risks); any check that calls a model.
   it. Saying otherwise would be the ticked-box-that-is-false defect in a new costume. The real
   answer to 013 is an independent read before approval, which is a different change: the gatekeeper
   agent has never run on a spec, only on code.
+- **This is real friction on small factory changes.** A one-line fix to a CI comment or a hook now
+  needs an approved spec. That is the cost of the rule having no exceptions in code, and the
+  `spec-exempt` label is the release valve — used by the owner, visible in the run. **Open question
+  for the owner:** if that bites in practice, the honest fix is a standing "department maintenance"
+  spec that such changes reference, not a widening of the exempt list.
+- **`docs/` is exempt by construction, and that includes the ADRs and the playbook.** Requiring a
+  spec in order to write a spec is a loop, so the documentation tree cannot be gated this way. It
+  means the governance text itself is held by review alone. Accepted, and worth saying out loud
+  rather than leaving someone to discover it.
+- **The gate applies to its own build.** The pull request that implements this spec will be the
+  first one the gate is asked about, and it must name spec 014 as `Approved` on `main`. That is the
+  intended first real test, not an accident.
 - **Specs still have no amendment trail.** Today's spec 013 amendment is a hand-written paragraph;
   the template has no `## Changelog`, no `Supersedes:`, no version, while ADRs have
   `Status: Superseded by NNNN`. Out of scope here and worth its own spec, because a gate that
@@ -193,7 +229,8 @@ Risks); any check that calls a model.
 - **Error paths proved by breaking them**, as this repository requires: delete the base-ref read and
   confirm the self-approval test fails; widen the path pattern and confirm the traversal test fails.
 - **No network in any test.** The script reads git and files; the fixtures are local.
-- **Manual:** the four pull requests from the Goal section, which are also the proof for the owner
+- **Manual:** the four pull requests from the Goal section, plus one that changes only a factory
+  file (a workflow or a hook) and must fail. They are also the proof for the owner
   before branch protection is turned on.
 - **Nothing else changes.** No product code, no plugin behaviour, so every other job must stay green
   untouched.
