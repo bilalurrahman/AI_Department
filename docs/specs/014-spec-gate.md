@@ -1,10 +1,8 @@
 # Spec 014: A spec gate CI cannot be talked out of
 
-Status: Draft
+Status: Approved
 Owner: bilalurrahman   Product: department   Date: 2026-12-07
-Ticket: none (direct owner request, 2026-12-07: "I want proper SDD approach to be implemented",
-and "every new implementation goes through this cycle — products or the software factory / AI
-department")
+Ticket: none (direct owner request, 2026-12-07: proper SDD, enforced, for products and the factory)
 
 ## Problem
 
