@@ -1,6 +1,6 @@
 # Spec 013: Songs plays a track's 30-second preview
 
-Status: Draft
+Status: Approved
 Owner: bilalurrahman   Product: songs   Date: 2026-12-07
 Ticket: #126 (<https://github.com/bilalurrahman/AI_Department/issues/126>)
 
