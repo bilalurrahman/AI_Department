@@ -7,13 +7,18 @@ import { Favourite, SongResult } from './songs.service';
 describe('AppComponent', () => {
   let httpMock: HttpTestingController;
 
-  const song = (id: string, title: string, artwork: string | null = 'https://example.com/a.jpg'): SongResult => ({
+  const song = (
+    id: string,
+    title: string,
+    artwork: string | null = 'https://example.com/a.jpg',
+    preview: string | null = null,
+  ): SongResult => ({
     providerTrackId: id,
     title,
     artist: 'Queen',
     album: 'A Night at the Opera',
     artworkUrl: artwork,
-    previewUrl: null,
+    previewUrl: preview,
   });
 
   const fav = (id: number, trackId: string, title: string): Favourite => ({
@@ -365,5 +370,206 @@ describe('AppComponent', () => {
   it('shows no clear button while the search box is empty', () => {
     const fixture = start();
     expect((fixture.nativeElement as HTMLElement).querySelector('button.clear')).toBeNull();
+  });
+  // --- preview playback (spec 013) ------------------------------------------------------------
+
+  /**
+   * Replaces the one audio element's play, pause and src with spies on that instance.
+   *
+   * src is stubbed too, not just play: assigning a real URL makes the browser fetch it, and no
+   * test in this product may touch the network. Stubbing it also makes the assertions what they
+   * should be — which element was asked to play, and with what src — rather than anything about
+   * audio actually decoding, which neither Karma nor jsdom can do.
+   */
+  function stubPlayer(fixture: ComponentFixture<AppComponent>) {
+    const audio = (fixture.nativeElement as HTMLElement).querySelector('audio') as HTMLAudioElement;
+    let src = '';
+    let reject = false;
+    Object.defineProperty(audio, 'src', {
+      configurable: true,
+      get: () => src,
+      set: (v: string) => {
+        src = v;
+      },
+    });
+    const play = jasmine
+      .createSpy('play')
+      .and.callFake(() => (reject ? Promise.reject(new Error('refused')) : Promise.resolve()));
+    const pause = jasmine.createSpy('pause');
+    Object.defineProperty(audio, 'play', { value: play, configurable: true });
+    Object.defineProperty(audio, 'pause', { value: pause, configurable: true });
+    return {
+      audio,
+      play,
+      pause,
+      get src() {
+        return src;
+      },
+      failNextPlay: () => {
+        reject = true;
+      },
+    };
+  }
+
+  /** Searches and renders the given results. */
+  function searchFor(fixture: ComponentFixture<AppComponent>, results: SongResult[]): void {
+    fixture.componentInstance.term = 'queen';
+    fixture.componentInstance.search();
+    searchRequest().flush({ results });
+    fixture.detectChanges();
+  }
+
+  function control(fixture: ComponentFixture<AppComponent>, label: string): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      `button[aria-label="${label}"]`,
+    );
+  }
+
+  it('has exactly one audio element and plays nothing until a control is clicked', () => {
+    const fixture = start([fav(1, 't1', 'Bohemian Rhapsody')]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('audio').length).toBe(1);
+
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody', null, 'https://example.com/p.m4a')]);
+
+    expect(player.play).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.playingId).toBeNull();
+  });
+
+  it('renders no play control for a row without a preview', () => {
+    const fixture = start();
+    stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody')]);
+
+    expect(control(fixture, 'Play Bohemian Rhapsody')).toBeNull();
+    // Not a disabled placeholder either: nothing at all.
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('button.play').length).toBe(0);
+  });
+
+  it('treats a preview url that is not absolute https as absent', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Shady', null, 'http://example.com/p.m4a')]);
+
+    expect(control(fixture, 'Play Shady')).toBeNull();
+    expect(player.src).toBe('');
+    expect(fixture.componentInstance.preview('javascript:alert(1)')).toBeNull();
+  });
+
+  it('plays a row preview and flips the control to pause', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody', null, 'https://example.com/p.m4a')]);
+
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+
+    expect(player.play).toHaveBeenCalledTimes(1);
+    expect(player.src).toBe('https://example.com/p.m4a');
+    expect(fixture.componentInstance.playingId).toBe('1');
+    expect(control(fixture, 'Pause Bohemian Rhapsody')).not.toBeNull();
+    expect(control(fixture, 'Play Bohemian Rhapsody')).toBeNull();
+  });
+
+  it('stops the first preview when a second row is played', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [
+      song('1', 'Bohemian Rhapsody', null, 'https://example.com/one.m4a'),
+      song('2', 'Under Pressure', null, 'https://example.com/two.m4a'),
+    ]);
+
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+    control(fixture, 'Play Under Pressure')!.click();
+    fixture.detectChanges();
+
+    // One element, so the second src replaces the first: only one preview can be audible.
+    expect(player.src).toBe('https://example.com/two.m4a');
+    expect(fixture.componentInstance.playingId).toBe('2');
+    expect(control(fixture, 'Play Bohemian Rhapsody')).not.toBeNull();
+    expect(control(fixture, 'Pause Under Pressure')).not.toBeNull();
+  });
+
+  it('stops playback when the playing control is clicked again', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody', null, 'https://example.com/p.m4a')]);
+
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+    control(fixture, 'Pause Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+
+    expect(player.pause).toHaveBeenCalled();
+    expect(fixture.componentInstance.playingId).toBeNull();
+    expect(control(fixture, 'Play Bohemian Rhapsody')).not.toBeNull();
+  });
+
+  it('stops playback when a new search returns', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody', null, 'https://example.com/p.m4a')]);
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+
+    searchFor(fixture, [song('2', 'Under Pressure', null, 'https://example.com/two.m4a')]);
+
+    // The row that owned the preview is gone, so its control is gone with it.
+    expect(player.pause).toHaveBeenCalled();
+    expect(fixture.componentInstance.playingId).toBeNull();
+  });
+
+  it('reports a failed preview on its own row and leaves the rest of the page working', async () => {
+    const fixture = start([fav(1, 't9', 'Saved song')]);
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [
+      song('1', 'Bohemian Rhapsody', null, 'https://example.com/one.m4a'),
+      song('2', 'Under Pressure', null, 'https://example.com/two.m4a'),
+    ]);
+
+    player.failNextPlay();
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const c = fixture.componentInstance;
+    expect(c.previewErrorId).toBe('1');
+    expect(c.playingId).toBeNull();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('That preview would not play.');
+    // The other row, the search box and the favourites list are untouched.
+    expect(control(fixture, 'Play Under Pressure')).not.toBeNull();
+    expect(control(fixture, 'Play Bohemian Rhapsody')).not.toBeNull();
+    expect(c.searchError).toBeNull();
+    expect(c.favouritesError).toBeNull();
+    expect(el.textContent).toContain('Saved song');
+  });
+
+  it('reports a source that fails after play started', () => {
+    const fixture = start();
+    const player = stubPlayer(fixture);
+    searchFor(fixture, [song('1', 'Bohemian Rhapsody', null, 'https://example.com/p.m4a')]);
+    control(fixture, 'Play Bohemian Rhapsody')!.click();
+    fixture.detectChanges();
+
+    // What the element's error event does: play() had already resolved.
+    player.audio.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.previewErrorId).toBe('1');
+    expect(fixture.componentInstance.playingId).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('That preview would not play.');
+  });
+
+  it('renders no play control on a favourite row', () => {
+    // The stored favourite carries no preview url at all — the API filters it and then drops it —
+    // so playing one is out of scope for spec 013 and must not be offered.
+    const fixture = start([fav(1, 't1', 'Bohemian Rhapsody')]);
+    stubPlayer(fixture);
+
+    expect(control(fixture, 'Play Bohemian Rhapsody')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('button.play').length).toBe(0);
   });
 });

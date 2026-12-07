@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -55,6 +55,18 @@ export class AppComponent implements OnInit {
   /** Favourite ids with a delete in flight. */
   readonly removing = new Set<number>();
 
+  /**
+   * The one <audio> element for the whole page (spec 013, requirement 2). One element rather than
+   * one per row is what makes "only one preview is audible" structural: starting a preview sets
+   * this element's src, which stops whatever it was playing, with no per-row state to keep in step.
+   */
+  private readonly player = viewChild<ElementRef<HTMLAudioElement>>('player');
+
+  /** `providerTrackId` of the row whose preview is playing, or null when nothing is. */
+  playingId: string | null = null;
+  /** `providerTrackId` of the row whose preview failed, so the message stays in that row. */
+  previewErrorId: string | null = null;
+
   /** Terms from typing — debounced. */
   private readonly typed = new Subject<string>();
   /** Terms from pressing Search — immediate. */
@@ -110,6 +122,9 @@ export class AppComponent implements OnInit {
 
   private applySearchOutcome(outcome: SearchOutcome): void {
     this.searching = false;
+    // The rows are about to be replaced, so the row that owns the playing preview may no longer
+    // exist. Stop rather than leave audio running with no control to stop it (requirement 7).
+    this.stopPreview();
     switch (outcome.kind) {
       case 'results':
         this.results = outcome.results;
@@ -180,6 +195,49 @@ export class AppComponent implements OnInit {
    */
   artwork(url: string | null): string | null {
     return url !== null && /^https:\/\//i.test(url) ? url : null;
+  }
+
+  /**
+   * Same boundary as `artwork()`, for a different sink: only an absolute HTTPS URL ever reaches an
+   * `<audio src>`. The API filters what it persists; the UI filters what it renders (spec 013,
+   * requirement 5, and this product's "filter at both boundaries" rule).
+   */
+  preview(url: string | null): string | null {
+    return url !== null && /^https:\/\//i.test(url) ? url : null;
+  }
+
+  /** Plays this row's preview, or stops it if it is the one already playing. */
+  togglePreview(song: SongResult): void {
+    const el = this.player()?.nativeElement;
+    const src = this.preview(song.previewUrl);
+    if (el === undefined || src === null) {
+      return;
+    }
+    if (this.playingId === song.providerTrackId) {
+      this.stopPreview();
+      return;
+    }
+    this.previewErrorId = null;
+    this.playingId = song.providerTrackId;
+    el.src = src;
+    // play() rejects when the browser refuses or the media cannot start; a source that fails later
+    // raises the element's error event instead, which the template routes to previewFailed().
+    el.play().catch(() => this.previewFailed(song.providerTrackId));
+  }
+
+  /** Called by the element's error event, and when play() rejects. */
+  previewFailed(id: string | null = this.playingId): void {
+    if (id === null) {
+      return;
+    }
+    this.previewErrorId = id;
+    this.playingId = null;
+  }
+
+  /** Pauses whatever is playing and clears the state. Safe to call when nothing is. */
+  stopPreview(): void {
+    this.player()?.nativeElement.pause();
+    this.playingId = null;
   }
 
   isFavourite(providerTrackId: string): boolean {

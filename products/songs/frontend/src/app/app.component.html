@@ -3,9 +3,11 @@
   artwork() so only absolute HTTPS URLs reach an img src. That is this product's XSS boundary
   (products/songs/CLAUDE.md).
 
-  No audio anywhere: there is no <audio> element and `previewUrl` is never read here. It is carried
-  by the service because the API sends it and add() forwards it, and that is the only place it
-  exists (spec 012, requirement 7). A play control that plays nothing is worse than none.
+  One <audio> element for the whole page, at the end of the pane (spec 013, requirement 2), and its
+  src only ever comes from preview() — the same HTTPS-only boundary artwork() applies to images.
+  Search rows get a play control, favourite rows do not: the stored favourite has no previewUrl at
+  all (it is filtered and then dropped by the API), so a control there would play nothing, and
+  spec 013 rules that out until a migration carries it.
 
   The one <img> on the page is a row's artwork. Nothing decorative is an image — the brand, the
   artwork fallback and the row controls are all text glyphs — because a second <img> would weaken
@@ -92,7 +94,29 @@
               <span class="meta">
                 <strong>{{ song.title }}</strong>
                 <span class="muted">{{ song.artist }}@if (song.album) { · {{ song.album }} }</span>
+                <!-- Row-local: one preview failing must not disturb the list (requirement 6). -->
+                @if (previewErrorId === song.providerTrackId) {
+                  <span class="error" role="alert">That preview would not play.</span>
+                }
               </span>
+              <!--
+                Rendered only when there is something to play; no disabled placeholder, because a
+                control that cannot work is noise to read out. The glyph is decoration and the
+                state lives in aria-label, like the add control next to it. `playing` keeps the
+                button visible without hover — a pause you have to go looking for is worse than
+                no pause at all.
+              -->
+              @if (preview(song.previewUrl)) {
+                <button type="button" class="pill play"
+                        [class.playing]="playingId === song.providerTrackId"
+                        (click)="togglePreview(song)"
+                        [attr.aria-label]="
+                          (playingId === song.providerTrackId ? 'Pause ' : 'Play ') + song.title">
+                  <span aria-hidden="true">{{
+                    playingId === song.providerTrackId ? '❙❙' : '▶'
+                  }}</span>
+                </button>
+              }
               <!--
                 Round and revealed on hover — but the SCSS reveals it on :focus-within too, and
                 keeps it permanently visible where the device reports no hover. A control reachable
@@ -170,5 +194,12 @@
         <p class="muted empty">Nothing yet — search above and add a song.</p>
       }
     </section>
+
+    <!--
+      The one audio element. Nothing autoplays: it has no src until a control is clicked
+      (requirement 4). `error` covers a source that fails after play() resolved; `ended` puts the
+      control back to Play when the 30 seconds run out.
+    -->
+    <audio #player (error)="previewFailed()" (ended)="stopPreview()"></audio>
   </main>
 </div>
