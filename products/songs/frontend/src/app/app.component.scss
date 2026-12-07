@@ -1,25 +1,36 @@
-// Colour is declared once here as custom properties and redefined once for dark mode below.
-// No rule in this file hard-codes a colour: that is what stops the dark theme drifting out of
-// step with the light one as rules are added (spec 010).
+// Colour is declared once here as custom properties and redefined once for the light theme below.
+// No rule in this file hard-codes a colour: that is what stops one theme drifting out of step with
+// the other as rules are added (spec 010, kept by spec 012).
+//
+// Spec 012 inverts spec 010's polarity: DARK IS THE BASE, with no media query around it, because
+// the look being asked for is the dark one. Light is the override. Nothing else about the token
+// mechanism changed.
+//
+// The accent is our own green, picked for contrast against our own surfaces — not a brand colour
+// lifted from another product (spec 012, non-goals).
 :host {
-  --bg: #f4f5fa;
-  --surface: #ffffff;
-  --text: #15172b;
-  // #777 on white is 4.6:1; this is 5.9:1, and its dark-mode counterpart was picked the same way.
-  --muted: #5b5f77;
-  --border: #e4e6f0;
-  --accent: #4338ca;
-  --accent-hover: #3730a3;
-  --on-accent: #ffffff;
-  --ghost-bg: #eef0fb;
-  --ghost-text: #3730a3;
-  --danger: #b00020;
-  --danger-bg: #fdeced;
-  --art-bg: #eef0fb;
-  --art-glyph: #8f96bd;
-  --ring: #4338ca;
-  --shadow: 0 1px 2px rgb(21 23 43 / 6%), 0 8px 24px -12px rgb(21 23 43 / 18%);
-  --art-size: 3.5rem;
+  --bg: #121212;
+  --sidebar-bg: #000000;
+  --surface: #181818;
+  --surface-hover: #242424;
+  --text: #ffffff;
+  // 7.3:1 on --bg.
+  --muted: #b1b5bd;
+  --border: #292929;
+  --accent: #22c55e;
+  --accent-hover: #35d873;
+  // Near-black on the green: 7.6:1. White would be 2.3:1 and fail.
+  --on-accent: #07140c;
+  --danger: #ff9aa2;
+  --danger-bg: #3b2028;
+  --art-bg: #2a2a2a;
+  --art-glyph: #7c8290;
+  --ring: #35d873;
+  --hero-from: #3f2d8f;
+  --hero-to: #121212;
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 10px 30px -14px rgb(0 0 0 / 70%);
+  --art-size: 4.5rem;
+  --pill-size: 2.5rem;
 
   display: block;
   min-height: 100vh;
@@ -31,73 +42,127 @@
   text-rendering: optimizeLegibility;
 }
 
-@media (prefers-color-scheme: dark) {
+// The light variant is a translation of a dark design, which spec 012 records as a known
+// compromise. It keeps the same green and the same layout; only the surfaces flip.
+@media (prefers-color-scheme: light) {
   :host {
-    --bg: #101119;
-    --surface: #1a1c27;
-    --text: #e9eaf2;
-    // 7.1:1 on --surface.
-    --muted: #a3a8c0;
-    --border: #2b2e3f;
-    --accent: #8b87ff;
-    --accent-hover: #a29fff;
-    --on-accent: #15172b;
-    --ghost-bg: #262a3d;
-    --ghost-text: #c3c0ff;
-    --danger: #ff9aa2;
-    --danger-bg: #3b2028;
-    --art-bg: #262a3d;
-    --art-glyph: #6f76a0;
-    --ring: #a29fff;
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px -12px rgb(0 0 0 / 60%);
+    --bg: #f6f7f9;
+    --sidebar-bg: #ffffff;
+    --surface: #ffffff;
+    --surface-hover: #eff1f4;
+    --text: #11131a;
+    // 5.9:1 on white.
+    --muted: #5b5f77;
+    --border: #e3e6ec;
+    // Darker green so white text on it clears 4.5:1 (5.2:1); the dark theme's green would not.
+    --accent: #0f7a40;
+    --accent-hover: #0c6435;
+    --on-accent: #ffffff;
+    --danger: #b00020;
+    --danger-bg: #fdeced;
+    --art-bg: #eceef3;
+    --art-glyph: #8f96ad;
+    --ring: #0f7a40;
+    --hero-from: #c9c2f0;
+    --hero-to: #f6f7f9;
+    --shadow: 0 1px 2px rgb(21 23 43 / 6%), 0 10px 30px -16px rgb(21 23 43 / 20%);
   }
 }
 
-.wrap {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: clamp(1.5rem, 5vw, 3rem) 1rem;
+// ---- Shell -----------------------------------------------------------------------------------
+
+.shell {
+  display: flex;
+  min-height: 100vh;
 }
 
-h1 {
-  margin: 0 0 0.35rem;
-  font-size: clamp(1.6rem, 5vw, 2rem);
+.sidebar {
+  flex: 0 0 15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem 1.25rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  // Stays put while the pane scrolls. `height` rather than `min-height` so the sticky box is the
+  // viewport and not the (taller) document.
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.25rem;
   letter-spacing: -0.02em;
 }
 
-h2 {
-  margin: 0 0 0.75rem;
-  font-size: 1.1rem;
-  letter-spacing: -0.01em;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1rem;
 }
 
-.sub {
-  margin: 0 0 1.75rem;
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.nav a {
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
   color: var(--muted);
-}
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.875rem;
-  box-shadow: var(--shadow);
-  padding: 1.25rem;
-  margin-bottom: 1.25rem;
-}
-
-label {
-  display: block;
-  font-size: 0.85rem;
   font-weight: 600;
-  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
 }
 
-// Wraps rather than crushing the button: at 375px the input keeps a usable width and Search
-// drops to its own line.
+.saved-count {
+  margin: auto 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  padding: 0 clamp(1rem, 3vw, 2rem) 3rem;
+}
+
+// Sticky so the primary control never scrolls away. The background is opaque, not translucent:
+// a blur here would be a second rendering path to check in both themes for no gain.
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 1rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+// ---- Search field ----------------------------------------------------------------------------
+
+// Wraps rather than crushing the button: at 375px the input keeps a usable width and Search drops
+// to its own line.
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  max-width: 34rem;
 }
 
 .field {
@@ -107,14 +172,27 @@ label {
   display: flex;
 }
 
+.field-mark {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
 input {
   flex: 1;
   min-width: 0;
   min-height: 2.75rem;
-  // Room for the clear button, which sits over the right-hand end of the field.
-  padding: 0.6rem 2.5rem 0.6rem 0.75rem;
+  // Room for the magnifier on the left and the clear button on the right, both of which sit over
+  // the field.
+  padding: 0.6rem 2.5rem 0.6rem 2.4rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  // Pill, not a rectangle: the one shape that carries most of the "music app" read.
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -129,45 +207,73 @@ input {
 
   &::placeholder {
     color: var(--muted);
-    opacity: 0.8;
+    opacity: 0.9;
   }
 }
 
+// ---- Buttons ---------------------------------------------------------------------------------
+
 button {
-  min-height: 2.75rem; // 44px: the minimum comfortable touch target.
-  padding: 0.6rem 1.15rem;
   border: 1px solid transparent;
-  border-radius: 0.625rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease,
+    transform 120ms ease;
+}
+
+button.primary {
+  min-height: 2.75rem; // 44px: the minimum comfortable touch target.
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font: inherit;
   font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: 700;
   white-space: nowrap;
-  transition: background-color 120ms ease, opacity 120ms ease;
 
   &:hover:not(:disabled) {
     background: var(--accent-hover);
   }
 }
 
-button.ghost {
-  background: var(--ghost-bg);
-  color: var(--ghost-text);
+// The clear button overlaps the input, so it cannot have a background of its own to ring against.
+// `outline-offset` puts the ring outside the glyph, on the input's surface, where it is visible.
+button.clear {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  min-height: 2rem;
+  width: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
 
   &:hover:not(:disabled) {
-    border-color: var(--ghost-text);
-    background: var(--ghost-bg);
+    background: var(--surface-hover);
+    color: var(--text);
   }
 }
 
-button.ghost.danger {
-  background: var(--danger-bg);
-  color: var(--danger);
+button.more {
+  display: block;
+  margin: 1.25rem auto 0;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.5rem;
+  border-radius: 999px;
+  border-color: var(--border);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
 
   &:hover:not(:disabled) {
-    border-color: var(--danger);
+    background: var(--surface-hover);
+    border-color: var(--muted);
   }
 }
 
@@ -176,73 +282,111 @@ button:disabled {
   cursor: default;
 }
 
-// The clear button overlaps the input, so it cannot have a background of its own to ring against.
-// `outline-offset` puts the ring outside the glyph, on the input's surface, where it is visible.
-button.clear {
-  position: absolute;
-  top: 50%;
-  right: 0.3rem;
-  transform: translateY(-50%);
-  min-height: 2rem;
-  width: 2rem;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.1rem;
-  line-height: 1;
-
-  &:hover:not(:disabled) {
-    background: var(--ghost-bg);
-    color: var(--text);
-  }
-}
-
 // One rule for every interactive element. `:focus-visible`, not `:focus`, so a mouse click does
 // not draw a ring. The offset is what keeps it visible on the accent button, whose background is
 // the ring colour.
 input:focus-visible,
-button:focus-visible {
+button:focus-visible,
+.nav a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
+// ---- Shelves and rows ------------------------------------------------------------------------
+
+.shelf {
+  padding-top: 1.75rem;
+  // The topbar is sticky, so an anchor jump would otherwise land the section's first line
+  // underneath it.
+  scroll-margin-top: 5.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.25rem;
+  padding: 1.5rem 1.25rem;
+  margin-bottom: 0.5rem;
+  border-radius: 0.875rem;
+  background: linear-gradient(145deg, var(--hero-from), var(--hero-to));
+}
+
+.hero-art {
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  flex: 0 0 6rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 2.5rem;
+  box-shadow: var(--shadow);
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .list {
   list-style: none;
-  margin: 1rem 0 0;
+  margin: 0.5rem 0 0;
   padding: 0;
 }
 
 .list li {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0;
-  border-top: 1px solid var(--border);
+  gap: 1rem;
+  padding: 0.5rem;
+  border-radius: 0.6rem;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
 }
 
+// Artwork leads the row: it is the largest thing in it (spec 012, requirement 4). The width and
+// height attributes stay on the img so the row's height is reserved before the image loads — they
+// are the intrinsic ratio, not the rendered size.
 .art {
   width: var(--art-size);
   height: var(--art-size);
   flex: 0 0 var(--art-size);
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
   object-fit: cover;
   background: var(--art-bg);
+  box-shadow: var(--shadow);
 }
 
 .art.placeholder {
   display: grid;
   place-items: center;
   color: var(--art-glyph);
-  font-size: 1.5rem;
+  font-size: 1.75rem;
 }
 
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.2rem;
   min-width: 0;
   flex: 1;
 }
@@ -254,30 +398,136 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+.meta strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 .muted {
   color: var(--muted);
   font-size: 0.9rem;
 }
 
 .empty {
-  margin: 0.75rem 0 0;
-}
-
-button.more {
-  margin-top: 1rem;
-  width: 100%;
+  margin: 1rem 0 0;
 }
 
 .error {
-  margin-top: 0.75rem;
+  margin: 0.75rem 0 0;
   color: var(--danger);
 }
 
-// Artwork is the first thing to give up space on a narrow screen; the img keeps its 56
-// width/height attributes so the row's height is still reserved before the image loads.
-@media (max-width: 24rem) {
+// ---- The row control ------------------------------------------------------------------------
+
+// Hidden until the row is hovered OR something inside it has focus. The focus half is not a nicety:
+// `opacity: 0` leaves the button in the tab order, so without it a keyboard user would tab to an
+// invisible control. Below, `(hover: none)` opts touch devices out of the mechanism entirely rather
+// than trusting an engine's hover emulation.
+button.pill {
+  flex: 0 0 var(--pill-size);
+  width: var(--pill-size);
+  height: var(--pill-size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    transform: scale(1.06);
+  }
+}
+
+button.pill.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger);
+  }
+}
+
+.list li:hover button.pill,
+.list li:focus-within button.pill {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  button.pill {
+    opacity: 1;
+  }
+}
+
+// ---- Narrow ----------------------------------------------------------------------------------
+
+// The sidebar becomes a top bar: same markup, one flex-direction. Below this width a 15rem column
+// leaves too little for a row with artwork in it.
+@media (max-width: 56rem) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    flex: none;
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    font-size: 1.1rem;
+  }
+
+  .nav {
+    flex-direction: row;
+    gap: 0.25rem;
+  }
+
+  // The count is the first thing to go: the library header states it too.
+  .saved-count {
+    display: none;
+  }
+
+  .hero {
+    align-items: center;
+    padding: 1.25rem 1rem;
+  }
+
+  .hero-art {
+    width: 4.5rem;
+    height: 4.5rem;
+    flex-basis: 4.5rem;
+    font-size: 1.75rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+// Artwork is the first thing to give up space on a narrow screen.
+@media (max-width: 30rem) {
   :host {
-    --art-size: 2.75rem;
+    --art-size: 3.5rem;
+  }
+
+  .list li {
+    gap: 0.75rem;
+  }
+
+  .hero {
+    gap: 1rem;
   }
 }
 
