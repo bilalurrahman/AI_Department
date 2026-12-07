@@ -8,6 +8,10 @@ on:
   pull_request:
     paths:
       - "plugins/**"
+      # The workflows and scripts are the gate itself. Without these two lines a pull request
+      # that deletes the spec-gate job runs no eval at all (spec 014, requirement 8).
+      - ".github/workflows/**"
+      - "scripts/**"
       - "evals/**"
       - "products/**"
       - "docs/department/golden-tasks.md"

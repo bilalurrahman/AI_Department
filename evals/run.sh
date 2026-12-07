@@ -515,6 +515,90 @@ else
   record "GT-031-spec-ticket" fail "spec ticket:$ticket_bad"
 fi
 
+# ---- GT-032-spec-gate: the gate that cannot be talked out of ---------------------------
+# Spec 014. Thirteen specs carried a Draft/Approved/Shipped header and nothing in the pipeline
+# ever read one: /build promised to stop at an unapproved spec, and the PR template had a
+# "Spec approved and linked" checkbox the author ticked themselves (PR #125 did exactly that).
+# These checks pin the replacement — and they pin it here because an agent that deletes the
+# spec-gate job defeats every check downstream of it.
+gate="$repo_root/scripts/spec-gate.sh"
+ci="$repo_root/.github/workflows/ci.yml"
+gate_bad=""
+[ -f "$gate" ] || gate_bad="$gate_bad scripts/spec-gate.sh-missing"
+grep -qE '^  spec-gate:' "$ci" 2>/dev/null || gate_bad="$gate_bad no-spec-gate-job-in-ci.yml"
+grep -q 'scripts/spec-gate.sh' "$ci" 2>/dev/null || gate_bad="$gate_bad ci.yml-does-not-call-the-script"
+# The base branch, never the head: read the status from the head and any branch approves its own
+# spec, which is the state spec 014 exists to end.
+grep -qE 'spec-gate\.sh "\$spec" "origin/\$BASE"' "$ci" 2>/dev/null   || gate_bad="$gate_bad ci.yml-does-not-pass-the-base-ref-to-the-script"
+grep -q '".github/workflows/\*\*"' "$repo_root/.github/workflows/evals.yml" 2>/dev/null \
+  || gate_bad="$gate_bad evals.yml-does-not-watch-the-workflows"
+# A checkbox beside a real check is a second mechanism, and it is the one that gets ticked.
+! grep -qi 'Spec approved and linked' "$repo_root/.github/pull_request_template.md" 2>/dev/null \
+  || gate_bad="$gate_bad pr-template-still-has-the-self-ticked-box"
+if [ -z "$gate_bad" ]; then
+  record "GT-032-spec-gate-wired" pass "spec-gate job reads the base ref; evals watch the workflows"
+else
+  record "GT-032-spec-gate-wired" fail "spec gate:$gate_bad"
+fi
+
+# The script's four answers, against a throwaway repository. "No such spec", "unreadable header"
+# and "Draft" are three different problems, so they are three different exit codes and each is
+# checked: a gate that answers "no" for every reason tells a reader nothing about the fix.
+fixture="$tmp/spec-gate-fixture"
+mkdir -p "$fixture/docs/specs"
+(
+  cd "$fixture" || exit 1
+  git init -q .
+  git config user.email evals@example.invalid
+  git config user.name evals
+  printf '# Spec 001: approved\n\nStatus: Approved\n'   > docs/specs/001-approved.md
+  printf '# Spec 002: shipped\n\n**Status:** Shipped\n' > docs/specs/002-shipped.md
+  printf '# Spec 003: draft\n\nStatus: Draft\n'         > docs/specs/003-draft.md
+  printf '# Spec 004: no status\n\nnothing here\n'      > docs/specs/004-no-status.md
+  git add -A
+  git commit -qm fixtures
+) >/dev/null 2>&1
+gate_case() { # path  expected-exit
+  ( cd "$fixture" && bash "$gate" "$1" HEAD ) >/dev/null 2>&1
+  [ "$?" -eq "$2" ] || printf ' %s(want %s)' "$1" "$2"
+}
+case_bad=""
+case_bad="$case_bad$(gate_case docs/specs/001-approved.md 0)"
+case_bad="$case_bad$(gate_case docs/specs/002-shipped.md 0)"
+case_bad="$case_bad$(gate_case docs/specs/003-draft.md 3)"
+case_bad="$case_bad$(gate_case docs/specs/005-absent.md 4)"
+case_bad="$case_bad$(gate_case docs/specs/004-no-status.md 5)"
+# The path comes from a pull-request body. These must be refused without ever being read.
+case_bad="$case_bad$(gate_case ../../etc/passwd 1)"
+case_bad="$case_bad$(gate_case docs/specs/../../etc/passwd 1)"
+case_bad="$case_bad$(gate_case 'docs/specs/1-x.md' 1)"
+if [ -z "$case_bad" ]; then
+  record "GT-032-spec-gate-answers" pass "approved/shipped pass; draft, missing, unparseable and traversal each fail distinctly"
+else
+  record "GT-032-spec-gate-answers" fail "wrong exit for:$case_bad"
+fi
+
+# Drift guard. The status pattern is a deliberate second copy of SpecHeaders.StatusLine() in
+# products/dashboard/backend/src/Features/Products/SpecHeaders.cs — the alternative was building
+# the dashboard inside CI to ask it a question about a text file. This is what keeps the copy
+# honest: a spec the dashboard can parse and the gate cannot would be a pull request blocked for a
+# reason nobody could explain. Exit 5 means "no readable status"; 0 and 3 both mean it parsed.
+drift_bad=""
+drift_seen=0
+while IFS= read -r s; do
+  [ -z "$s" ] && continue
+  drift_seen=$((drift_seen + 1))
+  bash "$gate" "$s" HEAD >/dev/null 2>&1
+  [ "$?" -eq 5 ] && drift_bad="$drift_bad $s"
+done < <(cd "$repo_root" && git ls-files 'docs/specs/*.md')
+if [ "$drift_seen" -eq 0 ]; then
+  record "GT-032-spec-gate-parses-specs" fail "no specs found to check — the glob matched nothing"
+elif [ -z "$drift_bad" ]; then
+  record "GT-032-spec-gate-parses-specs" pass "status read from all $drift_seen specs (template included)"
+else
+  record "GT-032-spec-gate-parses-specs" fail "no readable status in:$drift_bad"
+fi
+
 # ---- Report ------------------------------------------------------------------
 total=$((pass + fail))
 rate=0

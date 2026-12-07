@@ -68,7 +68,23 @@ subscription to run.
 - [ ] **Create the GitHub Project** per `board.md` (columns, `product` label, WIP limit 2) and link
       this repo. *Done:* issues/PRs flow across the board.
 
-## 6. Phase 2 — autonomy (only after Phase 1 has shipped a real feature) — [GATE] [MONEY]
+## 6. Branch protection on `main` — [GATE]
+
+This is a GitHub **Settings** change, so only the owner can make it. Until it is made, every CI
+check in this repository — including the `spec-gate` job from
+[spec 014](../specs/014-spec-gate.md) — only *reports*. A red check does not stop a merge today.
+
+- [ ] **Require pull requests and the checks on `main`**: Settings → Branches → Add rule for
+      `main` → require a pull request before merging, and require these status checks to pass:
+      `checks`, `lint`, `spec-gate`, `dotnet`, `frontend`, `golden-tasks`. *Done:* a pull request
+      with a failing `spec-gate` cannot be merged, and a direct push to `main` is refused.
+
+Why it is the most valuable item on this page: the department's gates are all advisory without it.
+Spec 014 built a check that an agent cannot talk its way past, and this is the step that turns that
+check from a message into a gate. Verify it the way spec 014's rollout says — open one pull request
+that names no spec and confirm the merge button is actually blocked — before trusting it.
+
+## 7. Phase 2 — autonomy (only after Phase 1 has shipped a real feature) — [GATE] [MONEY]
 
 Do **not** start these until **both** preconditions below are true. Enabling autonomous agents
 early is explicitly out of bounds (`CLAUDE.md`, `autonomous-agents.md`).

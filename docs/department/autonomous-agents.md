@@ -33,7 +33,7 @@ production-impacting action without review in Phases 0–3.**
 > Two lessons worth keeping: the guardrail that was missing was the one this spec already named,
 > and the DoD's Phase 1 requirement for dependency *scanning* collides with this document gating
 > the dependency *updater* to Phase 2. The line is whether the process opens PRs on its own. It
-> does, so it is this agent. **The other four remain off** — see `GO-LIVE.md` §6.
+> does, so it is this agent. **The other four remain off** — see `GO-LIVE.md` §7.
 >
 > **Owner decision 2026-11-30: it stays running under its new caps**, as a deliberate scoped
 > exception to the Phase 2 gate — it cannot merge, it spends no model budget, and it satisfies a

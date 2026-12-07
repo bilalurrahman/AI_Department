@@ -84,6 +84,73 @@ jobs:
           fi
           echo "All ${#projects[@]} projects are formatted."
 
+  # Spec gate (spec 014). Every pull request that is not documentation-only must name a spec that
+  # reads Approved or Shipped ON THE BASE BRANCH. Products and the factory alike: a change to a
+  # workflow, a hook, a subagent prompt or root CLAUDE.md affects every product built afterwards,
+  # and those were exactly the files nothing ever gated.
+  #
+  # Advisory until the owner turns on branch protection with this job required (GO-LIVE section 6: branch protection).
+  # It reports loudly; it cannot yet stop a merge.
+  spec-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The changed paths come from a real diff against the base, not from the event payload.
+          fetch-depth: 0
+
+      - name: Spec approved on the base branch
+        shell: bash
+        env:
+          # The body is text anyone who can open a pull request controls. It crosses into this step
+          # as an environment variable and is only ever matched with grep -oE. Interpolating it into
+          # this run: block would be shell injection with the body as the payload.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -uo pipefail
+
+          # The one exemption, and it is loud: the owner applies a label and the run says so.
+          # No commit-message escape, no [skip gate], no actor-based exemption.
+          case ",$LABELS," in
+            *,spec-exempt,*)
+              echo "spec-gate: PASS - exempted by the spec-exempt label."
+              exit 0
+              ;;
+          esac
+
+          git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          changed="$(git diff --name-only "origin/$BASE...HEAD")"
+          if [ -z "$changed" ]; then
+            echo "spec-gate: PASS - nothing changed against origin/$BASE."
+            exit 0
+          fi
+
+          # Stated as an exemption, not as a list of covered paths: a covered-paths list is one
+          # somebody forgets to extend, and a new top-level directory would be ungated by default.
+          # docs/ cannot be gated at all without requiring a spec in order to write a spec.
+          outside="$(printf '%s\n' "$changed" | grep -vE '^(docs/|README\.md$)')"
+          if [ -z "$outside" ]; then
+            echo "spec-gate: PASS - documentation-only change, no spec required."
+            exit 0
+          fi
+
+          spec="$(printf '%s' "$PR_BODY" | grep -oiE 'Spec: *docs/specs/[0-9]{3}-[a-z0-9-]+\.md' | head -n 1 | sed -E 's/^[Ss][Pp][Ee][Cc]: *//')"
+
+          if [ -z "$spec" ]; then
+            echo "spec-gate: FAIL - this pull request changes code and its body names no spec."
+            echo "           Add one line to the body: Spec: docs/specs/NNN-some-slug.md"
+            echo "           That spec must already read Approved or Shipped on origin/$BASE."
+            echo "Changed paths that need one:"
+            printf '%s\n' "$outside" | sed 's/^/  /'
+            exit 1
+          fi
+
+          chmod +x scripts/spec-gate.sh
+          scripts/spec-gate.sh "$spec" "origin/$BASE"
+
   dotnet:
     runs-on: ubuntu-latest
     steps:
