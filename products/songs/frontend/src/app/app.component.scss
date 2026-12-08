@@ -464,6 +464,19 @@ button.pill.danger {
   }
 }
 
+// A playing row's pause control stays visible: the reveal-on-hover rule above is fine for an
+// action you go looking for, but hiding the only way to stop audio is not.
+button.pill.playing {
+  opacity: 1;
+}
+
+// The row-local preview error sits under the artist line, so it must not use the block spacing
+// the page-level .error has.
+.meta .error {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
 // ---- Narrow ----------------------------------------------------------------------------------
 
 // The sidebar becomes a top bar: same markup, one flex-direction. Below this width a 15rem column
