@@ -58,9 +58,19 @@
           }
         }
       </h1>
-      <button type="button" class="refresh" (click)="load()" [disabled]="loading()">
-        {{ loading() ? 'Loading…' : 'Refresh' }}
-      </button>
+      <div class="bar-actions">
+        <!-- The page re-reads itself every minute, so the age of what is on screen has to be on
+             screen too: without it a dashboard left open overnight looks exactly like one just
+             opened. Nothing is shown before the first read lands. -->
+        @if (lastUpdated(); as at) {
+          <span class="updated">
+            updated <time [attr.datetime]="at.toISOString()">{{ at | date: 'HH:mm:ss' }}</time>
+          </span>
+        }
+        <button type="button" class="refresh" (click)="refresh()" [disabled]="loading()">
+          {{ loading() ? 'Loading…' : 'Refresh' }}
+        </button>
+      </div>
     </div>
 
     <nav class="views" aria-label="Views">

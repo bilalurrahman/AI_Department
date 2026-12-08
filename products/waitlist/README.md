@@ -11,7 +11,7 @@ prospective customer join a product waitlist, get a position and a referral code
 ## Stack
 
 .NET 8 (minimal API), SQL Server via EF Core (selected when a connection string is set; in-memory
-otherwise), Angular 19, Docker Compose for local deployment, Azure (Bicep stub), GitHub Actions.
+otherwise), Angular 20, Docker Compose for local deployment, Azure (Bicep stub), GitHub Actions.
 
 ## Build & test
 

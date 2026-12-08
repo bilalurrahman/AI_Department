@@ -1,6 +1,12 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  discardPeriodicTasks,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { AppComponent, ViewName } from './app.component';
+import { AppComponent, REFRESH_MS, ViewName } from './app.component';
 import {
   DepartmentState,
   EvalRun,
@@ -650,5 +656,121 @@ describe('AppComponent', () => {
 
     expect(fixture.componentInstance.loadError()).toContain('dotnet run');
     expect(fixture.componentInstance.loading()).toBeFalse();
+  });
+  // ---- spec 011: the page refreshes itself ----------------------------------------------
+  //
+  // The complaint these pin is that the dashboard was a snapshot: CI moved, the screen did not,
+  // and nothing on it admitted how old it was.
+
+  it('re-reads on a timer without raising the full-page loading state', fakeAsync(() => {
+    const fixture = create({ items: [item()], gitHubAvailable: true, gitHubError: null });
+    const first = fixture.componentInstance.lastUpdated();
+
+    tick(REFRESH_MS);
+    expect(fixture.componentInstance.loading()).toBeFalse();
+    reload({ items: [item(), item({ id: 'issue-25' })], gitHubAvailable: true, gitHubError: null });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.visibleItems().length).toBe(2);
+    expect(fixture.componentInstance.lastUpdated()).not.toBe(first);
+    // Destroyed inside the test: `takeUntilDestroyed` ends the interval here, where this test
+    // still owns the clock. Left to teardown, the timer fires one more unflushable round of
+    // reads after the body has finished and http.verify() reports five stray requests.
+    fixture.destroy();
+    discardPeriodicTasks();
+  }));
+
+  // Each tick costs three `gh` process spawns on the server. A tab forgotten in the background
+  // must not pay that all afternoon.
+  it('does not poll while the tab is hidden', fakeAsync(() => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    spyOnProperty(document, 'visibilityState', 'get').and.returnValue('hidden');
+
+    tick(REFRESH_MS * 3);
+
+    // http.verify() in afterEach is the assertion: a request here would fail it.
+    expect(http.match(() => true).length).toBe(0);
+    // Destroyed inside the test: `takeUntilDestroyed` ends the interval here, where this test
+    // still owns the clock. Left to teardown, the timer fires one more unflushable round of
+    // reads after the body has finished and http.verify() reports five stray requests.
+    fixture.destroy();
+    discardPeriodicTasks();
+  }));
+
+  // Promote reloads when it finishes, so a tick landing on top of it would only race its own
+  // load() — and the second answer to arrive would win for no reason.
+  it('does not poll while a promote is in flight', fakeAsync(() => {
+    const fixture = create({ items: [draft()], gitHubAvailable: true, gitHubError: null });
+    fixture.componentInstance.promote(draft());
+    const promote = http.expectOne('/api/drafts/1/promote');
+
+    tick(REFRESH_MS);
+    expect(http.match('/api/journey').length).toBe(0);
+
+    promote.flush({ ok: true, draft: null, issueNumber: 130, error: null, skippedLabels: [] });
+    reload();
+    // Destroyed inside the test: `takeUntilDestroyed` ends the interval here, where this test
+    // still owns the clock. Left to teardown, the timer fires one more unflushable round of
+    // reads after the body has finished and http.verify() reports five stray requests.
+    fixture.destroy();
+    discardPeriodicTasks();
+  }));
+
+  it('keeps the open form and its text through a tick', fakeAsync(() => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    const c = fixture.componentInstance;
+    c.openForm();
+    c.formTitle.set('half a thought');
+
+    tick(REFRESH_MS);
+    reload();
+    fixture.detectChanges();
+
+    expect(c.formOpen()).toBeTrue();
+    expect(c.formTitle()).toBe('half a thought');
+    // Destroyed inside the test: `takeUntilDestroyed` ends the interval here, where this test
+    // still owns the clock. Left to teardown, the timer fires one more unflushable round of
+    // reads after the body has finished and http.verify() reports five stray requests.
+    fixture.destroy();
+    discardPeriodicTasks();
+  }));
+
+  it('stamps the update time only once a read has landed', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.lastUpdated()).toBeNull();
+
+    http.expectOne('/api/products').flush(emptyProducts);
+    http.expectOne('/api/department').flush(emptyDepartment);
+    http.expectOne('/api/pipeline').flush(emptyPipeline);
+    http.expectOne('/api/release-notes').flush(emptyNotes);
+    http.expectOne('/api/journey').flush({ items: [], gitHubAvailable: true, gitHubError: null });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.lastUpdated()).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('updated');
+  });
+
+  // Without the invalidate, a click inside the server's cache minute re-renders the same numbers,
+  // which is the complaint rather than the fix.
+  it('clears the server cache before re-reading when Refresh is clicked', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    fixture.nativeElement.querySelector('button.refresh').click();
+
+    http.expectOne({ method: 'POST', url: '/api/refresh' }).flush({ invalidated: true });
+    reload();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading()).toBeFalse();
+  });
+
+  // Stale-but-shown beats a button that does nothing because a cache could not be cleared.
+  it('still re-reads when the cache could not be cleared', () => {
+    const fixture = create({ items: [], gitHubAvailable: true, gitHubError: null });
+    fixture.componentInstance.refresh();
+
+    http.expectOne('/api/refresh').error(new ProgressEvent('error'), { status: 500 });
+    reload();
+
+    expect(fixture.componentInstance.lastUpdated()).not.toBeNull();
   });
 });
