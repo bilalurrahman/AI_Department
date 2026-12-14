@@ -21,10 +21,10 @@
     <!-- Serilog only, same versions as the products. No MediatR (ADR 0008), no EF Core: the
          dashboard reads the repository's files and the gh CLI, and stores nothing of its own. -->
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
-    <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+    <PackageReference Include="Serilog.Formatting.Compact" Version="3.1.0" />
     <!-- Drafts only: one table, four statements. Plain ADO rather than EF Core, which would add
          a context and a migration story for a file one person writes to. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
   </ItemGroup>
 
 </Project>
