@@ -1,10 +1,24 @@
 # Spec 015: Movies — search the internet and keep a list of favourites
 
-Status: Draft
+Status: Approved
 Owner: bilalurrahman   Product: movies   Date: 2026-12-10
 Ticket: none (direct owner request, 2026-12-10: a movie search app with favourites and an IMDb-like theme)
 
-> **Draft — needs owner approval.** Three ambiguities in the request were put to the owner on
+> **Approved by the owner in chat on 2026-12-16**, after the provider change below. Three things the
+> approval does **not** settle, carried forward deliberately:
+>
+> 1. **MediatR stays required** (§D.3), because this spec was approved as written. Nothing in this
+>    repo uses MediatR today — no package reference, no `IRequestHandler` — and
+>    `templates/product-template/backend/CLAUDE.md` says its licence needs an ADR before a version is
+>    pinned. So slice 1 opens with an owner gate, not with code: either that ADR, or an amendment
+>    dropping MediatR for this product the way [ADR 0008](../adr/0008-department-tooling-exempt-from-mediatr.md)
+>    does for the dashboard.
+> 2. **TMDB's response shape is still unverified.** One live call at the start of slice 1, before the
+>    mapping is written.
+> 3. **The API key does not exist yet.** The owner creates it. The build does not wait on it — the
+>    product ships with the key absent and fails closed.
+>
+> Three ambiguities in the request were put to the owner on
 > 2026-12-10 rather than guessed, and all three are answered below and recorded in *Design notes*:
 > favourites are a **shared server-side list** as in `products/songs` (the request said "saving in
 > browser"; the owner chose the server-side list), and the theme is **IMDb-*like* only**, with
