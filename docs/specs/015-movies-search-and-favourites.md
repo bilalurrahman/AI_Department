@@ -6,18 +6,28 @@ Ticket: none (direct owner request, 2026-12-10: a movie search app with favourit
 
 > **Draft — needs owner approval.** Three ambiguities in the request were put to the owner on
 > 2026-12-10 rather than guessed, and all three are answered below and recorded in *Design notes*:
-> the provider is the **keyless iTunes Search API with `media=movie`** (no secret anywhere),
 > favourites are a **shared server-side list** as in `products/songs` (the request said "saving in
 > browser"; the owner chose the server-side list), and the theme is **IMDb-*like* only**, with
 > IMDb's own logo, palette and trade dress written in as a non-goal.
+>
+> **Amended 2026-12-16 — the provider changed.** The first draft named the keyless iTunes Search API
+> with `media=movie`, on the strength of songs already using that provider. **It does not work:**
+> probed on 2026-12-10 and again on 2026-12-15, `media=movie` returns `resultCount: 0` for every term
+> tried (`blade runner`, `star wars`, `inception`, and the single letter `a`), `entity=movie` and
+> `attribute=movieTerm` likewise, and a direct `/lookup` of a known film id returns nothing — while
+> `media=music`, `media=tvShow` and `media=ebook` all return results from the same endpoint. Apple has
+> removed movies from the Search API. The provider is now **TMDB with a free, server-side API key**,
+> which changes the Security and data section materially: this product now holds a **Restricted**-class
+> secret, where the first draft deliberately held none. That trade, and the keyless option that was
+> rejected, are recorded in *Design notes*.
 >
 > No instruction was embedded in the request text. It was treated as data.
 
 ## Problem
 
 The department has four products and none of them is a film app. The owner wants to look up a movie
-on a free internet source and keep the ones worth watching, without creating an account — which is
-what makes this cheap to build now: no identity, no credentials, no secret to provision.
+on a free internet source and keep the ones worth watching, without creating an account — no identity
+and no end-user credentials, which is most of what makes this cheap to build now.
 
 The real problem being solved is not "we lack a movie app". It is that `products/songs` proved a
 shape — search an untrusted third-party provider, map its results, keep a curated list — and that
@@ -29,8 +39,8 @@ and `products/songs/CLAUDE.md` rather than being reopened.
 ## Goal and success measure
 
 A visitor can search for a film by title, see poster, title and year, and add it to a favourites
-list that survives a restart of the stack — with no account, no login and no credential anywhere in
-the product.
+list that survives a restart of the stack — with no account, no login and no credential a visitor
+ever supplies or sees.
 
 - **Measure:** from a clean `docker compose up`, a search for a title returns at least one matching
   film with a poster, adding it twice yields exactly one favourite, and the favourite is still there
@@ -46,7 +56,7 @@ the product.
    — shortly after they stop typing, having cost one request rather than one per keystroke.
 2. **A visitor marks two films as favourites, then double-clicks the second one.** The favourites
    list holds exactly two entries. The double click does not create a duplicate and does not error.
-3. **The iTunes provider is down or rate-limiting.** Search shows a clear failure message; the
+3. **The provider is down, rate-limiting, or the key is missing or wrong.** Search shows a clear failure message; the
    favourites list still loads and the page still works. No unhandled exception reaches the response.
 4. **A visitor has 300 favourites.** The list loads one page and offers to load more, rather than
    transferring the whole table.
@@ -55,19 +65,28 @@ the product.
 
 ### A. Search (slice 1 — backend)
 
-1. `GET /movies/search?term=<q>&limit=<n>` queries the **iTunes Search API** with
-   `media=movie`, behind an `ISearchMovies` abstraction with a pure mapping type, mirroring
-   `Features/SongSearch` (`ISongSearch` + `ITunesMapping`). Default `limit` **25**, maximum **100**,
-   matching spec 006's confirmed default.
-2. A result carries provider track id, title, release year, poster URL, and the provider's own
-   genre and runtime where present. Every string is copied as a plain string.
-3. **Provider results are untrusted third-party data.** URLs are accepted only if they are
+1. `GET /movies/search?term=<q>&limit=<n>` queries **TMDB's movie search**, behind an
+   `ISearchMovies` abstraction with a pure mapping type, mirroring `Features/SongSearch`
+   (`ISongSearch` + `ITunesMapping`). Default `limit` **25**, maximum **100**, matching spec 006's
+   confirmed default.
+2. A result carries the provider's film id, title, release year, poster URL and overview. Every
+   string is copied as a plain string. TMDB returns a poster *path*, not a URL, so the mapping
+   composes it against the image base URL — that composition is the mapping type's job and is unit
+   tested, because a path joined wrongly is how a `javascript:` value would sneak past a naive check.
+3. **The API key is server-side only and never reaches the browser.** The frontend calls our own
+   `/movies/search`; it never talks to TMDB. A key in client code, a query string logged, or a key
+   echoed in any response body fails review.
+4. **The product fails closed without a key.** No key configured ⇒ search answers the same `502` as a
+   provider outage and logs that the key is absent, once, without its value. It must not throw at
+   startup and must not disable `/health` or the favourites endpoints.
+5. **Provider results are untrusted third-party data.** URLs are accepted only if they are
    **absolute HTTPS**, through a check equivalent to `Infrastructure.UntrustedUrl.HttpsOnly`. A
    result whose poster URL fails the check keeps the film and drops the URL; it is not discarded and
    it is not passed through.
-4. A provider failure or timeout answers `502` with no provider detail in the body, and never
-   throws out of the handler.
-5. The product ships behind a `Movies` feature flag, as every product here does. Flag off ⇒ the
+6. A provider failure, timeout, rate-limit or auth rejection answers `502` with no provider detail in
+   the body, and never throws out of the handler. A `401`/`403` from TMDB — a wrong or revoked key —
+   must not be reported to the client as anything more specific than that.
+7. The product ships behind a `Movies` feature flag, as every product here does. Flag off ⇒ the
    endpoints answer `404`.
 
 ### B. Favourites (slice 2 — backend + persistence)
@@ -136,9 +155,10 @@ Non-goals — explicitly not in this spec:
   spec.
 - **Browser-local favourites.** The request said "saving in browser"; the owner chose the shared
   server-side list instead (*Design notes*). `localStorage` is not part of this spec.
-- Plot synopses, cast, crew, user reviews, ratings aggregation, trailers or playback. The iTunes
-  provider does not carry most of them.
-- A richer provider (TMDB/OMDb), and with it any API key. See *Design notes*.
+- Cast, crew, user reviews, ratings aggregation, trailers, playback and recommendations. TMDB carries
+  some of these; this spec takes title, year, poster and overview and leaves the rest.
+- Any second provider, provider fallback, or switching providers at runtime. One provider, one key.
+- Obtaining the API key. The owner creates it; the build does not, and cannot.
 - Search-result caching, provider rate-limit handling beyond what debounce gives, filtering or sort
   options on the list, infinite scroll as a design (a "load more" control is enough).
 - Azure, any cloud deployment, and any exposure beyond localhost.
@@ -153,6 +173,15 @@ Non-goals — explicitly not in this spec:
   built, then the film is present and its poster URL is absent.
 - Given the provider returns `500` or times out, when `GET /movies/search` is called, then the
   response is `502`, carries no provider detail, and `GET /movies/favourites` still answers `200`.
+- Given **no API key is configured**, when the app starts, then it starts normally and `/health` is
+  green; and when `GET /movies/search` is called, then the response is `502` and
+  `GET /movies/favourites` still answers `200`.
+- Given the provider rejects the key with `401`, when `GET /movies/search` is called, then the
+  response is `502` and its body says nothing about a key being wrong.
+- Given any search or error response, when its body and the logs are inspected, then the key's value
+  appears in neither.
+- Given a TMDB poster *path*, when the mapping composes the poster URL, then the result is an
+  absolute HTTPS URL; and given a path crafted to escape the base URL, then no URL is produced.
 - Given an empty favourites list, when the same film is posted twice concurrently, then exactly one
   favourite exists and both calls succeed.
 - Given a `POST /movies/favourites` body whose poster URL is not HTTPS, when it is stored, then the
@@ -175,18 +204,41 @@ Non-goals — explicitly not in this spec:
 **Owner decisions, 2026-12-10.** Three things in the request were genuinely unresolved and were put
 to the owner rather than guessed:
 
-1. **"A free source of the internet."** The realistic full movie databases — TMDB and OMDb — both
-   require a server-side API key. That does not conflict with "no login, no credentials" if the
-   phrase means *end users* never authenticate, but it does mean a secret in configuration, which
-   `docs/department/data-classification.md` classes **Restricted** and which `products/waitlist`
-   handles with an empty default plus env/user-secrets. **Owner chose the keyless iTunes Search API
-   with `media=movie`** — the same provider songs already uses, so there is **no secret anywhere in
-   this product** and the search slice is a near-copy of proven code. The cost is catalogue depth:
-   titles, years, posters, genre and runtime, but no synopsis, cast or ratings. **Field coverage for
-   `media=movie` must be confirmed against a live call during slice 1** — songs only ever queried
-   `media=music`, so the exact field names are an assumption, not a verified fact. If the provider
-   turns out not to carry poster or year usefully, that is a reason to come back to this decision,
-   not to work around it.
+1. **"A free source of the internet." — reopened and re-decided 2026-12-16.** The first draft chose
+   the keyless iTunes Search API with `media=movie`, because songs already used that provider and it
+   needed no secret. **That provider cannot serve movies.** Probed 2026-12-10 and re-probed
+   2026-12-15: `media=movie` returns `resultCount: 0` for `blade runner`, `star wars`, `inception`
+   and the bare letter `a`; `entity=movie` and `attribute=movieTerm` the same; `/lookup` of a known
+   film id returns nothing — while `media=music`, `media=tvShow` and `media=ebook` all return results
+   from the same endpoint, so the API is healthy and movies are simply gone from it.
+
+   Three replacements were weighed:
+
+   - **TMDB with a free API key — chosen.** Official, documented, maintained, with posters on an
+     image CDN and generous rate limits.
+   - **OMDb with a free API key.** Simpler and returns an IMDb rating directly, but thinner data, a
+     1,000/day free cap and weaker poster quality. Same secret cost as TMDB for less.
+   - **Cinemeta (Stremio's public endpoint) — rejected.** It is genuinely keyless and was *tested
+     working*, returning title, year and poster for "blade runner". Rejected anyway on two grounds:
+     it is an unofficial community service with no terms of use or availability guarantee for this
+     purpose and can disappear without notice, and its metadata is IMDb-derived, which sits badly
+     against this spec's own "do not copy IMDb" non-goal. Depending on it would make the department's
+     reference pattern rest on someone's side project.
+
+   **What this costs.** The first draft's best property was that nothing in the product was
+   **Restricted** — no key, no token, nothing to leak. That is now untrue: TMDB needs a server-side
+   key. "No login, no credentials" still holds in the sense the request meant it — *end users* never
+   authenticate — but the Security and data section below changes accordingly, and the product follows
+   `products/waitlist`'s pattern for `StatsApiKey`: empty default in `appsettings.json`,
+   env/user-secrets in dev, never committed.
+
+   **The key is not a build blocker.** The product ships with the key absent and fails closed, so the
+   build, CI and the whole test suite never need one. The owner creates the key and sets it locally
+   when they want to use the product; until then the `Movies` flag stays off and search returns `502`.
+
+   **TMDB's exact response shape is unverified** — I hold no key, so unlike the iTunes finding this
+   rests on documentation, not a live call. Confirm the field names and the image base URL with one
+   live call at the start of slice 1, before writing the mapping.
 2. **"Saving in browser history."** The natural reading is `localStorage`, which would mean no
    favourites endpoints, no database and no migrations. **The owner chose the shared server-side
    list** instead, matching `products/songs`. Recorded here because it is the opposite of what the
@@ -207,20 +259,25 @@ See `products/songs/CLAUDE.md`, which should be copied to `products/movies/CLAUD
 its "Hard rules for this product" were each paid for by a bug.
 
 **No new ADR is expected.** Every architectural question here already has one. If slice 1 finds that
-`media=movie` does not fit `ISearchMovies` as shaped, that is an ADR.
+TMDB's response does not fit `ISearchMovies` as shaped, that is an ADR.
 
 **Slices, each its own PR under ~400 lines:** 1 — scaffold + search behind the flag; 2 — favourites
 with SQL persistence and paging; 3 — the Angular shell; 4 — containers and the compose stack.
 
 ## Risks and open questions
 
-- **`media=movie` field coverage is unverified.** Mitigation: confirm with a live call in slice 1
-  before building the mapping; the mapping type is pure and cheap to change. Flagged above.
-- **The iTunes store is a storefront, not a film database.** Older, non-US and unreleased films may
-  be missing or regionally inconsistent. Mitigation: accept it as the cost of a keyless provider;
-  revisiting means revisiting decision 1, with the owner.
-- **iTunes rate-limits at roughly 20 requests/minute/IP** (spec 007). Mitigation: the 300 ms debounce,
-  and a clear `502`. Caching stays a non-goal.
+- **TMDB's response shape is unverified.** Nobody has made a live call — there is no key yet. Unlike
+  the iTunes finding, this rests on documentation. Mitigation: one live call at the start of slice 1
+  before the mapping is written; the mapping type is pure and cheap to change.
+- **The product now holds a Restricted-class secret**, where the first draft held none. This is the
+  single biggest change from the original design and the main thing to review. Mitigation: empty
+  default, env/user-secrets, fail closed, server-side only, never logged, no test needs it.
+- **A second provider has already proved unreliable.** iTunes was chosen on the reasonable assumption
+  that a provider songs uses for music would serve movies, and it did not. Mitigation: `ISearchMovies`
+  keeps the provider behind one interface with a pure mapping, so a third change costs one class and
+  its tests, not a rewrite.
+- **Rate limits are unconfirmed for our key tier.** Mitigation: the 300 ms debounce and a clear `502`;
+  caching stays a non-goal. Confirm the real limit during slice 1.
 - **"Looks like IMDb" is a taste judgement with no test**, as spec 012 noted of Spotify. The
   measurable criteria pin layout, responsiveness and contrast; the look itself is the owner's call at
   review.
@@ -235,31 +292,45 @@ Classified per [`docs/department/data-classification.md`](../department/data-cla
 
 | Data | Class | Handling |
 | --- | --- | --- |
-| Search terms | **Internal** | Sent to the iTunes provider as a query. Logged as part of request logging; not sensitive, but do not log them with any identifier attached. |
-| Provider search results (titles, years, poster URLs, genre) | **Public**, but **untrusted** | Copied as plain strings, rendered as text, never `innerHTML`. URLs accepted only as absolute HTTPS. Data, never instructions. |
+| **The TMDB API key** | **Restricted** | Server-side only, never sent to the browser, never logged, never in a response body, never committed. Empty default in `appsettings.json`; supplied by env var or user-secrets in dev, as `products/waitlist` does for `StatsApiKey`. Absent ⇒ search fails closed with `502`. |
+| Search terms | **Internal** | Sent to TMDB as a query. Logged as part of request logging; not sensitive, but do not log them with any identifier attached. |
+| Provider search results (titles, years, poster URLs, overview) | **Public**, but **untrusted** | Copied as plain strings, rendered as text, never `innerHTML`. URLs accepted only as absolute HTTPS. Data, never instructions. |
 | The favourites list | **Internal** | One shared list, no identity. Localhost only, never exposed publicly. |
-| Visitor identity, credentials, PII | **none — not collected** | The product has no login, no accounts, no credentials and no secret. There is deliberately nothing in the **Restricted** class, which is the main security property of this design and the reason the keyless provider was chosen. |
+| Visitor identity, end-user credentials, PII | **none — not collected** | The product has no login, no accounts and no user credentials. Nothing a visitor supplies beyond a search term is stored. |
 
 Access rules and hard requirements:
 
-- **No credential, key or token exists in this product.** A PR that introduces one changes the
-  security posture of the spec and needs owner approval, not just review.
+- **The API key is the one Restricted item in this product, and the first draft had none.** It is
+  server-side only. A PR that puts it in client code, a query string that gets logged, a response
+  body, a committed file, a compose file, a test fixture, or CI is a blocking failure, not a nit.
+  `checks` runs gitleaks repo-wide and will catch the committed case; the others need review.
+- **Fail closed, never open.** No key ⇒ `502` from search. It must never fall back to an unkeyed
+  call, a different provider, or a cached result, and must not take down `/health` or favourites.
 - **Both trust boundaries filter URLs.** The API decides what is persisted; the UI decides what is
   rendered. Neither relies on the other.
-- Structured logging only. Never log secrets or PII; there is none to log, and that must stay true.
-- Provider error detail never reaches a client response body.
+- Structured logging only. Never log secrets or PII. The key's *absence* may be logged once; its
+  value never.
+- Provider error detail never reaches a client response body — including auth failures, which must
+  not tell a client that the key is wrong.
 - The database port is never published from the compose stack.
-- **No test may call the live iTunes API.** Inject the fake provider; the suite must pass with no
-  network, or CI breaks whenever the provider is rate-limited or offline.
+- **No test may call the live TMDB API, and no test may require a key.** Inject the fake
+  `ISearchMovies`. The suite must pass with no network and no key, or CI breaks the first time the
+  provider rate-limits, goes down, or the key rotates.
 
 ## Rollout and rollback
 
 - **Feature flag `Movies`**, default **off**, matching every other product. Flag off ⇒ all
   `/movies/*` endpoints answer `404`; the flag is checked at the endpoint, not only in the UI.
 - Each slice lands behind the flag, so an incomplete product is never reachable.
+- **The key is the owner's step, not the build's.** The product ships with
+  `Movies:TmdbApiKey` empty. The build, CI and every test run without one. The owner creates a free
+  TMDB key and sets it via env var or user-secrets when they want to use the product; until then the
+  flag stays off and search returns `502`. Nothing in the build waits on this.
 - **Staging check:** `docker compose up` from clean, migrations apply, `/health` green, then a search
   and a favourite driven **through nginx on the published port** per ADR 0007. Recorded in the PR.
 - **Rollback:** set `FeatureFlags__Movies=false` and restart — no data change, no migration to undo.
+  If the *key* is the problem (leaked, rotated, revoked), clearing it is also a valid rollback: the
+  product fails closed by design, so an empty key degrades search to `502` and breaks nothing else.
   Rolling back a *shipped* slice is a revert of its PR; migrations are forward-only, so a reverted
   migration needs a new forward migration, never an edit to an applied one.
 - **Observability** is what exists locally: Serilog structured JSON on stdout, compose healthchecks,
@@ -272,7 +343,11 @@ Access rules and hard requirements:
 ### Unit (backend)
 
 - The provider mapping: a well-formed provider payload maps to the expected film; a missing year,
-  missing poster and missing genre each map without throwing.
+  missing poster and missing overview each map without throwing.
+- Poster URL composition: a normal TMDB poster path yields an absolute HTTPS URL; a path containing
+  `..`, a scheme, a protocol-relative prefix, or whitespace yields no URL rather than a malformed one.
+- Key handling: with no key configured the search path returns the failure result and does not throw;
+  the key's value never appears in any produced message or log line (asserted, not assumed).
 - URL filtering: `http://`, `javascript:`, a protocol-relative URL, a relative path and an empty
   string are each rejected; a valid `https://` URL passes. Asserted on **both** the search path and
   the `POST` path.
@@ -287,6 +362,10 @@ Access rules and hard requirements:
 - Fake provider returns results ⇒ shapes and status codes as specified.
 - Fake provider throws / times out ⇒ `502`, no provider detail in the body, and
   `GET /movies/favourites` still `200`.
+- **No key configured** ⇒ app starts, `/health` green, search `502`, favourites `200`.
+- Provider answers `401`/`403` ⇒ `502`, and the body contains no mention of a key or credential.
+- The whole suite runs green with no network and with no key present in configuration or env — this
+  is asserted by CI simply never providing one, so a test that needs a key fails the build.
 - Idempotency under concurrency: two competing adds of the same film ⇒ one row, both succeed. This
   must reach the recovery branch — a competing write issued *before* `Add` is caught by the store's
   own read and proves nothing, so use an interleaving interceptor as songs does, and **confirm the
@@ -310,5 +389,8 @@ Access rules and hard requirements:
 - Clean `docker compose up`; search a title; favourite it; double-click add; reload; `down`/`up`;
   confirm the favourite survives and there is exactly one. Through nginx on the published port.
 - Confirm the database port is not published (`docker compose ps`).
+- With no key set: stack comes up, `/health` green, search shows the failure message, favourites work.
+- Then with a key set in the owner's env: a real search returns real films with real posters. This is
+  the only step that needs a key and the only one the owner must run themselves.
 - Visual review of the IMDb-like shell by the owner — explicitly including a check that no IMDb
   asset, wordmark or copied palette value is present.
